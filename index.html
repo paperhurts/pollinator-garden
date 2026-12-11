@@ -4,7 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pollinator Garden</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌼</text></svg>">
+<meta name="description" content="Design, plant, and track a native pollinator garden: to-scale plan, yard map with sun and shade, bloom calendar, plant tracker, and wildlife-habitat checklists.">
+<meta name="theme-color" content="#3c6638">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Garden">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pollinator Garden">
+<meta property="og:description" content="A native pollinator bed for North Florida: to-scale plan, yard map with sun and shade, bloom calendar, plant tracker, and wildlife-habitat checklists.">
+<meta property="og:url" content="https://paperhurts.dev/pollinator-garden/">
+<meta property="og:image" content="https://paperhurts.dev/pollinator-garden/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A to-scale plan of a 56-foot pollinator bed along a fence, in July bloom: yellow sennas, red rosemallows, orange and yellow milkweeds, purple liatris.">
+<meta name="twitter:card" content="summary_large_image">
+<!-- keep in step with tools/mkicons.py: 5 petals 13 units out (rx 7, ry 11), center r 7.5 -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233c6638'/%3E%3Cg fill='%23f2c018'%3E%3Cellipse cx='32' cy='19' rx='7' ry='11'/%3E%3Cellipse cx='32' cy='19' rx='7' ry='11' transform='rotate(72 32 32)'/%3E%3Cellipse cx='32' cy='19' rx='7' ry='11' transform='rotate(144 32 32)'/%3E%3Cellipse cx='32' cy='19' rx='7' ry='11' transform='rotate(216 32 32)'/%3E%3Cellipse cx='32' cy='19' rx='7' ry='11' transform='rotate(288 32 32)'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='7.5' fill='%23e8621f'/%3E%3C/svg%3E">
 <style>
 :root{
   --bg:#f4efe3; --panel:#fffdf7; --ink:#2a2823; --muted:#776f61; --line:#e3d9c6;
@@ -128,7 +145,7 @@ kbd{font-size:11px;border:1px solid #cfc3aa;border-radius:3px;padding:0 4px;back
 <body>
 <header>
   <div>
-    <h1>🌼 Pollinator Garden</h1>
+    <h1><svg viewBox="0 0 64 64" width="26" height="26" style="vertical-align:-4px;margin-right:6px" aria-hidden="true"><g fill="#f2c018"><ellipse cx="32" cy="19" rx="7" ry="11" transform="rotate(0 32 32)"/><ellipse cx="32" cy="19" rx="7" ry="11" transform="rotate(72 32 32)"/><ellipse cx="32" cy="19" rx="7" ry="11" transform="rotate(144 32 32)"/><ellipse cx="32" cy="19" rx="7" ry="11" transform="rotate(216 32 32)"/><ellipse cx="32" cy="19" rx="7" ry="11" transform="rotate(288 32 32)"/></g><circle cx="32" cy="32" r="7.5" fill="#e8621f"/></svg>Pollinator Garden</h1>
     <div class="sub" id="sub"></div>
   </div>
   <div class="month-ctl">
@@ -410,18 +427,25 @@ const store = (() => {
   try { const k = "__pg"; localStorage.setItem(k, "1"); localStorage.removeItem(k); return localStorage; }
   catch (e) { ui.noStorage = true; const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; }
 })();
+// A fingerprint of data.js's *contents*. The browser copy remembers which
+// file it was made from, so any change to the file is noticed, even one that
+// didn't touch lastUpdated (tools and hand edits often don't).
+function sig(o) { const s = JSON.stringify(o); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + "." + s.length; }
+const FILE_SIG = sig(GARDEN_DATA);
 function loadState() {
   const raw = store.getItem(LS_KEY);
   if (raw) {
     try {
       const s = JSON.parse(raw);
-      ui.basedOn = s.basedOn; ui.dirty = !!s.dirty;
-      if (s.basedOn !== GARDEN_DATA.lastUpdated &&
-          JSON.stringify(s.data) !== JSON.stringify(GARDEN_DATA)) ui.conflict = true;
-      return s.data;
+      if (s.basedOn === FILE_SIG) { ui.basedOn = s.basedOn; ui.dirty = !!s.dirty; return s.data; }   // made from this exact file
+      if (s.dirty && JSON.stringify(s.data) !== JSON.stringify(GARDEN_DATA)) {
+        ui.basedOn = s.basedOn; ui.dirty = true; ui.conflict = true;     // unexported edits AND a changed file: ask
+        return s.data;
+      }
+      // nothing unexported (or identical): just take the new file
     } catch (e) { console.warn("bad local state", e); }
   }
-  ui.basedOn = GARDEN_DATA.lastUpdated;
+  ui.basedOn = FILE_SIG;
   return clone(GARDEN_DATA);
 }
 function save() {
@@ -1382,10 +1406,10 @@ function suggestLayout() {
 function renderBanner() {
   const el = $("#banner");
   if (ui.conflict) {
-    el.innerHTML = `<span>⚠ <b>data.js</b> changed (now ${esc(GARDEN_DATA.lastUpdated)}) since this browser's copy (based on ${esc(ui.basedOn)}).</span>
+    el.innerHTML = `<span>⚠ <b>data.js</b> has changed (last updated ${esc(GARDEN_DATA.lastUpdated)}) since this browser's copy was made, and this browser has edits you haven't exported.</span>
       <button id="useFile">Load data.js</button><button id="keepMine">Keep my browser copy</button>`;
-    $("#useFile").onclick = () => { D = clone(GARDEN_DATA); ui.basedOn = GARDEN_DATA.lastUpdated; ui.conflict = false; ui.dirty = false; save(); render(); };
-    $("#keepMine").onclick = () => { ui.basedOn = GARDEN_DATA.lastUpdated; ui.conflict = false; save(); render(); };
+    $("#useFile").onclick = () => { if (!confirm("Discard this browser's unexported edits and load data.js?")) return; D = clone(GARDEN_DATA); migrate(); ui.basedOn = FILE_SIG; ui.conflict = false; ui.dirty = false; sunCache.clear(); heatCache.clear(); save(); render(); };
+    $("#keepMine").onclick = () => { ui.basedOn = FILE_SIG; ui.conflict = false; save(); render(); };
   } else if (ui.dirty) {
     el.innerHTML = `<span>✏ You have edits saved only in this browser.</span><button class="primary" id="bannerExport">Export data.js</button><span class="small muted">then replace the repo file and commit</span>`;
     $("#bannerExport").onclick = exportData;
@@ -1419,7 +1443,7 @@ function exportData() {
   const blob = new Blob([GardenFormat.toDataJs(D)], { type: "text/javascript" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "data.js"; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  ui.basedOn = D.lastUpdated; ui.dirty = false; save(); render();
+  ui.basedOn = sig(D); ui.dirty = false; save(); render();   // the exported file, once committed, has exactly this fingerprint
 }
 function importData(file) {
   const rd = new FileReader();
@@ -1428,7 +1452,7 @@ function importData(file) {
       const txt = String(rd.result);
       const data = GardenFormat.parseDataJs(txt);   // parsed, never executed
       if (!data || !Array.isArray(data.plants) || !data.bed) throw new Error("not a garden data file");
-      D = data; migrate(); ui.basedOn = GARDEN_DATA.lastUpdated; ui.dirty = true; ui.selected = null; sunCache.clear(); save(); render();
+      D = data; migrate(); ui.basedOn = FILE_SIG; ui.dirty = true; ui.selected = null; sunCache.clear(); save(); render();
     } catch (e) { alert("Couldn't import: " + e.message); }
   };
   rd.readAsText(file);

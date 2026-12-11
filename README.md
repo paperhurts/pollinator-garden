@@ -37,8 +37,13 @@ HTML page, one data file, no build step.
 
 Edits save in your browser (localStorage) as you work. To keep them in git:
 **Export data.js** (banner or Settings), replace `data.js` in the repo with
-the download, and commit. If `data.js` changes underneath the browser copy (say
-you committed from another machine), the page asks which one to keep.
+the download, and commit. The browser copy remembers a fingerprint of the
+`data.js` it came from. When the file changes (a commit from another machine,
+a tool run), a browser with nothing unexported quietly loads the new file. A
+browser that has unexported edits asks which one to keep.
+
+It installs as an app: **Add to Home Screen** on iPhone, or **Install** in
+Chrome or Edge.
 
 ## Data model (`data.js`)
 
@@ -94,6 +99,11 @@ you committed from another machine), the page asks which one to keep.
 | `node tools/validate_data.js` | Bad data: unknown plant ids, out-of-range months, missing fields, **any catalog plant on the do-not-plant list**. Non-natives are warned. |
 | `node tools/format_data.js --check` | `data.js` not in the exact format the page exports (run without `--check` to fix it). Keeps diffs to one line per plant. |
 | `node tools/check_page.js` | A syntax error in the page script (which would blank the page). |
+
+`python tools/mkicons.py` (needs Pillow) redraws the home-screen icons in
+`icons/` from the favicon's flower mark. It also redraws `og-image.jpg`, the
+link preview, from the current plan in July bloom. Re-run it after big design
+changes so shared links show the real garden.
 
 `node tools/suggest_layout.js` re-runs the page's starter-layout generator and
 writes it into `data.js`. It replaces every *planned* plant and keeps anything
