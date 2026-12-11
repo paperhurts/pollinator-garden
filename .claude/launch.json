@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "pollinator-garden",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/dev/pollinator-garden/tools/serve.mjs"],
+      "port": 5200
+    },
+    {
+      "name": "pollinator-garden-lan",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set HOST=0.0.0.0&& node C:/dev/pollinator-garden/tools/serve.mjs"],
+      "port": 5200
+    }
+  ]
+}

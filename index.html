@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pollinator Garden</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌼</text></svg>">
+<style>
+:root{
+  --bg:#f4efe3; --panel:#fffdf7; --ink:#2a2823; --muted:#776f61; --line:#e3d9c6;
+  --green:#3c6638; --green-d:#2f522c; --foliage:#6f9a5b; --accent:#e0a80d;
+  --warn:#c0661c; --bad:#ad3528; --ok:#3c8a3f; --soil:#dcc59c; --wood:#a07750;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+h1,h2,h3,h4{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 20px;background:var(--green);color:#fffbe8;flex-wrap:wrap}
+header h1{font-size:22px;margin:0}
+.sub{opacity:.85;font-size:12.5px}
+.month-ctl{display:flex;align-items:center;gap:10px}
+.month-ctl input{width:230px;accent-color:var(--accent)}
+.month-ctl button{background:#fffbe8;color:var(--green-d);border:0;border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:12px}
+#monthLabel{min-width:78px;font-weight:600;font-family:Georgia,serif;font-size:16px}
+nav{display:flex;gap:2px;padding:0 14px;background:var(--green-d);flex-wrap:wrap}
+nav button{background:none;border:0;color:#dfe9d3;padding:9px 13px;font:inherit;cursor:pointer;border-bottom:3px solid transparent}
+nav button:hover{color:#fff}
+nav button.on{color:#fff;border-bottom-color:var(--accent);font-weight:600}
+#banner:empty{display:none}
+#banner{padding:8px 20px;background:#fff3cd;border-bottom:1px solid #ecd9a0;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+main{padding:16px 20px 40px}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card+.card{margin-top:14px}
+.card h3{margin:0 0 8px;font-size:16px}
+.card h4{margin:12px 0 6px;font-size:14px}
+.muted{color:var(--muted)} .small{font-size:12px}
+button,.btn{font:inherit;font-size:13px;border:1px solid #cfc3aa;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;color:var(--ink)}
+button:hover{background:#f6efdf}
+button.primary{background:var(--green);border-color:var(--green);color:#fff}
+button.primary:hover{background:var(--green-d)}
+button.danger{color:var(--bad);border-color:#e0b4ad}
+button.on{background:#f3e3b4;border-color:#d9b85a}
+input,select,textarea{font:inherit;font-size:13px;border:1px solid #d6cbb4;border-radius:6px;padding:4px 6px;background:#fff;color:var(--ink)}
+textarea{width:100%;min-height:52px;resize:vertical}
+label{display:block;margin:6px 0}
+label>span{display:inline-block;min-width:64px;color:var(--muted);font-size:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+
+/* design */
+.design-grid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px;align-items:start}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;margin-top:14px;align-items:start}
+@media (max-width:1100px){.design-grid,.lower{grid-template-columns:1fr}}
+.palette{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}
+.palette h4{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-family:inherit}
+.pi{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;cursor:pointer;user-select:none}
+.pi:hover{background:#f4ecda}
+.pi.armed{background:#f8e2a0}
+.pi .nm{flex:1;line-height:1.2}
+.pi .ht{font-size:11px;color:var(--muted)}
+.sw{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.18);display:inline-block}
+.sw.big{width:26px;height:26px}
+.planwrap{background:#e9efdd;border-radius:8px;padding:4px}
+.planwrap svg{display:block;width:100%;height:auto;touch-action:none}
+.planwrap svg+svg{margin-top:4px;border-top:1px dashed #c3cfae}
+svg text{font-family:system-ui,sans-serif}
+.plant{cursor:grab}
+.plant:active{cursor:grabbing}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.hint{font-size:12.5px;color:var(--muted)}
+.hint b{color:var(--ink)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:4px}
+.warns{list-style:none;margin:0;padding:0}
+.warns li{padding:5px 8px;border-left:3px solid var(--warn);background:#fbf3e6;margin:4px 0;border-radius:0 6px 6px 0;font-size:13px;cursor:pointer}
+.warns li.info{border-color:#7f9cc4;background:#eff3f9}
+.warns li.gap{border-color:#b9a77c;background:#f6f1e4}
+.warns li.bad{border-color:var(--bad);background:#fbe9e6}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.chip{font-size:11.5px;background:#efe8d8;border-radius:10px;padding:1px 8px}
+.chip.nat{background:#dcebd2;color:#2c5a27}
+.chip.non{background:#f6e1d6;color:#8a3b1c}
+.mbar{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin:6px 0}
+.mbar span{font-size:10px;text-align:center;border-radius:3px;padding:1px 0;background:#eee6d4;color:#9a917f}
+.mbar span.b{color:#fff;font-weight:600}
+.mbar span.now{outline:2px solid var(--ink);outline-offset:-1px}
+.note{font-size:12.5px;margin:6px 0}
+.caut{font-size:12.5px;margin:6px 0;color:#8a4a12}
+.log{font-size:12.5px;max-height:220px;overflow:auto}
+.log div{padding:4px 0;border-bottom:1px solid #eee4d2}
+.log time{color:var(--muted);margin-right:6px}
+.st{display:inline-block;font-size:11px;padding:0 7px;border-radius:9px;color:#fff}
+.dh{display:flex;gap:10px;align-items:center}
+.dh h3{margin:0}
+.dh i{color:var(--muted)}
+
+/* tables */
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 8px;border-bottom:1px solid #ece3d0;text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;background:#faf6ec;position:sticky;top:0}
+tr.click{cursor:pointer} tr.click:hover td{background:#f8f2e4}
+.bloomtbl td.m{padding:0;width:6.5%;text-align:center}
+.bloomtbl td.m div{height:22px;margin:1px}
+.bloomtbl tfoot td{font-weight:600}
+.bloomtbl th.now,.bloomtbl td.now{outline:2px solid var(--ink);outline-offset:-2px}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:24px;font-family:Georgia,serif}
+.stat span{font-size:12px;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+.avoid li{margin:6px 0}
+.req{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid #f0e8d8}
+.req .ic{width:20px;flex:none;text-align:center;font-weight:700}
+.req .ic.y{color:var(--ok)} .req .ic.n{color:var(--bad)} .req .ic.p{color:var(--warn)}
+.req .why{font-size:12px;color:var(--muted)}
+.checks label{display:flex;gap:6px;align-items:center;margin:3px 0}
+.tasks li{list-style:none;padding:6px 0;border-bottom:1px solid #eee4d2}
+.tasks{padding:0;margin:0}
+.tasks .done .tt{text-decoration:line-through;color:var(--muted)}
+details summary{cursor:pointer;font-weight:600}
+.stations td input{width:70px}
+kbd{font-size:11px;border:1px solid #cfc3aa;border-radius:3px;padding:0 4px;background:#fff}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🌼 Pollinator Garden</h1>
+    <div class="sub" id="sub"></div>
+  </div>
+  <div class="month-ctl">
+    <button id="playBtn" title="Play the year">▶</button>
+    <input type="range" id="month" min="1" max="12" step="1" aria-label="Month">
+    <span id="monthLabel"></span>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-tab="design">Design</button>
+  <button data-tab="bloom">Bloom calendar</button>
+  <button data-tab="sun">Sun &amp; shade</button>
+  <button data-tab="tracker">Tracker</button>
+  <button data-tab="plants">Plants</button>
+  <button data-tab="sanctuary">Sanctuary</button>
+  <button data-tab="tasks">Tasks &amp; journal</button>
+  <button data-tab="settings">Settings</button>
+</nav>
+<div id="banner"></div>
+<main>
+  <!-- DESIGN -->
+  <section class="tab" id="tab-design">
+    <div class="design-grid">
+      <aside class="card palette">
+        <h3>Plants</h3>
+        <input id="palSearch" placeholder="Filter…" style="width:100%">
+        <div id="palette"></div>
+        <p class="hint" style="margin-top:10px">Click a plant, then click the bed to place it. Hold <kbd>Shift</kbd> to place several. Drag to move. <kbd>Del</kbd> removes, <kbd>Esc</kbd> cancels.</p>
+      </aside>
+      <div>
+        <div class="card">
+          <div class="toolbar">
+            <h3 style="margin:0">Plan view</h3>
+            <span class="hint" id="planHint"></span>
+            <span class="grow"></span>
+            <label class="row small" style="margin:0"><input type="checkbox" id="showRemoved"> show dead/removed</label>
+            <button data-view="split">Split 2 rows</button>
+            <button data-view="whole">Whole bed</button>
+          </div>
+          <div class="planwrap" id="planWrap"></div>
+          <div class="legend">
+            <span><i style="background:var(--foliage);opacity:.6"></i>not in bloom (dot = its flower color)</span>
+            <span><i style="background:#e0a80d"></i>in bloom this month</span>
+            <span><i style="border:1.5px dashed #8a8576"></i>planned</span>
+            <span><i style="border:2px solid #2e8b3e"></i>thriving</span>
+            <span><i style="border:2px solid #d08a1a"></i>struggling</span>
+            <span>Looking down; fence at top, yard at bottom</span>
+          </div>
+        </div>
+        <div class="lower">
+          <div>
+            <div class="card">
+              <h3>From the yard <span class="muted small">(looking east at the fence, typical mature heights)</span></h3>
+              <div id="elev"></div>
+            </div>
+            <div class="card">
+              <h3>Design checks</h3>
+              <ul class="warns" id="warns"></ul>
+            </div>
+          </div>
+          <div class="card" id="detail"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BLOOM -->
+  <section class="tab" id="tab-bloom">
+    <div class="card">
+      <div class="toolbar"><h3 style="margin:0">What's flowering when</h3><span class="grow"></span>
+        <label class="row small" style="margin:0"><input type="checkbox" id="bloomAll"> include whole catalog</label></div>
+      <div id="bloomTable"></div>
+      <p class="hint">Aim for at least 3 species flowering in every month from March through November. North Florida winters (Dec–Feb) will be thin; lyreleaf sage and spiderwort start the year early.</p>
+    </div>
+  </section>
+
+  <!-- SUN -->
+  <section class="tab" id="tab-sun">
+    <div class="card">
+      <div class="toolbar">
+        <h3 style="margin:0">Sun &amp; shade from the fence</h3>
+        <span class="grow"></span>
+        <input type="date" id="sunDate">
+        <button data-sund="03-20">Mar equinox</button><button data-sund="06-21">Jun solstice</button>
+        <button data-sund="09-22">Sep equinox</button><button data-sund="12-21">Dec solstice</button>
+      </div>
+      <div class="row"><span class="small muted">Solar time</span>
+        <input type="range" id="sunTime" min="5" max="20" step="0.25" class="grow">
+        <b id="sunTimeLabel" style="min-width:210px"></b></div>
+      <div class="planwrap" id="sunPlan" style="margin-top:8px"></div>
+      <p class="hint" id="sunSummary"></p>
+    </div>
+    <div class="two" style="margin-top:14px">
+      <div class="card"><h3>Hours of direct sun by distance from the fence</h3><div id="sunChart"></div></div>
+      <div class="card"><h3>Through the year</h3><div id="sunYear"></div>
+        <p class="hint">Only the fence is modeled: no trees, house, or neighbors. Solar time; on the clock, solar noon in Gainesville is about 12:30 EST / 1:30 EDT. "Full sun" plants want 6+ hours.</p></div>
+    </div>
+  </section>
+
+  <!-- TRACKER -->
+  <section class="tab" id="tab-tracker">
+    <div class="stats" id="stats"></div>
+    <div class="two">
+      <div class="card"><h3>Watering today</h3><div id="watering"></div></div>
+      <div class="card"><h3>Recent log</h3><div id="recentLog" class="log"></div></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="toolbar"><h3 style="margin:0">Every plant</h3><span class="grow"></span>
+        <select id="trkFilter"><option value="all">All</option><option value="ground">In the ground</option><option value="planned">Planned</option><option value="trouble">Struggling or lost</option></select></div>
+      <div id="trackTable" style="max-height:560px;overflow:auto"></div>
+    </div>
+  </section>
+
+  <!-- PLANTS -->
+  <section class="tab" id="tab-plants">
+    <div class="card" style="border-color:#e3b2a7;background:#fff8f5">
+      <h3>🚫 Don't plant these</h3>
+      <ul class="avoid" id="avoidList"></ul>
+    </div>
+    <div class="card">
+      <div class="toolbar"><h3 style="margin:0">Catalog</h3><span class="grow"></span>
+        <select id="catTier"><option value="">All tiers</option></select></div>
+      <div class="cards" id="catalog"></div>
+    </div>
+    <div class="card">
+      <details><summary>Add a plant to the catalog</summary>
+        <form id="addPlant" style="margin-top:8px">
+          <div class="row"><label><span>Common</span> <input name="common" required></label>
+            <label><span>Botanical</span> <input name="botanical" required></label>
+            <label><span>Tier</span> <select name="tier"></select></label></div>
+          <div class="row"><label><span>Height in</span> <input name="hmin" type="number" min="1" value="24" style="width:64px"> – <input name="hmax" type="number" min="1" value="36" style="width:64px"></label>
+            <label><span>Spread in</span> <input name="spread" type="number" min="1" value="18" style="width:64px"></label>
+            <label><span>Color</span> <input name="color" type="color" value="#d9a20b"></label></div>
+          <div class="row"><label><span>Light</span> <select name="light"><option value="full">full sun</option><option value="full-part">sun to part shade</option><option value="part">part shade</option></select></label>
+            <label><span>Water</span> <select name="water"><option>low</option><option>moderate</option><option>high</option></select></label>
+            <label class="row"><input type="checkbox" name="native" checked> Florida native</label></div>
+          <div class="row" id="addBloom"><span class="small muted">Blooms:</span></div>
+          <label><span>Notes</span> <textarea name="notes"></textarea></label>
+          <button class="primary">Add plant</button>
+          <span class="hint">Checked against the do-not-plant list before it's added.</span>
+        </form>
+      </details>
+    </div>
+  </section>
+
+  <!-- SANCTUARY -->
+  <section class="tab" id="tab-sanctuary">
+    <div class="card">
+      <h3>Register the yard as wildlife habitat</h3>
+      <p class="hint" style="margin-top:0">Three programs, checked live against your plan. <b>✓</b> met by the plan · <b>◐</b> met only by plants still marked planned · <b>✗</b> not yet. Fees and rules change, so confirm on each site before you apply.</p>
+      <label class="row small"><input type="checkbox" id="sancPlanned" checked> count planned plants (planning mode)</label>
+    </div>
+    <div class="cards" id="sanctuary" style="margin-top:14px;grid-template-columns:repeat(auto-fill,minmax(340px,1fr))"></div>
+    <div class="two" style="margin-top:14px">
+      <div class="card"><h3>Habitat features</h3><div class="checks" id="featChecks"></div></div>
+      <div class="card"><h3>Practices</h3><div class="checks" id="pracChecks"></div></div>
+    </div>
+  </section>
+
+  <!-- TASKS -->
+  <section class="tab" id="tab-tasks">
+    <div class="two">
+      <div class="card"><h3>Tasks</h3><ul class="tasks" id="taskList"></ul>
+        <form id="addTask" class="row" style="margin-top:8px"><input name="title" placeholder="New task" class="grow" required><input name="due" type="date"><button class="primary">Add</button></form></div>
+      <div class="card"><h3>Garden journal</h3>
+        <form id="addJournal"><div class="row"><input name="date" type="date"><input name="tags" placeholder="tags, comma separated" class="grow"></div>
+          <textarea name="note" placeholder="What happened? (first monarch, freeze, what's thriving)" required style="margin-top:6px"></textarea>
+          <button class="primary">Add entry</button></form>
+        <div id="journal" class="log" style="margin-top:10px;max-height:480px"></div></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="tab" id="tab-settings">
+    <div class="two">
+      <div class="card"><h3>Bed</h3><div id="bedForm"></div></div>
+      <div class="card"><h3>Soil</h3><div id="soilForm"></div></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>Data</h3>
+      <p class="hint" style="margin-top:0">Edits are saved in this browser. To keep them in git: <b>Export data.js</b>, replace the file in the repo, and commit.</p>
+      <div class="row">
+        <button class="primary" id="exportBtn">Export data.js</button>
+        <label class="btn" style="margin:0">Import data.js…<input type="file" id="importFile" accept=".js,.json" hidden></label>
+        <button id="suggestBtn">Suggest a starter layout</button>
+        <button id="resetBtn" class="danger">Discard browser edits</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="garden-format.js"></script>
+<script src="data.js"></script>
+<script>
+"use strict";
+// ─────────────────────────────────────────────── constants
+const LS_KEY = "pollinator-garden-v1";
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTHS_LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const TIERS = { vine:"Fence vine", back:"Back row", mid:"Middle", front:"Front", ground:"Groundcover" };
+const LIGHT = { full:"full sun", "full-part":"sun to part shade", part:"part shade" };
+const FROST = { hardy:"frost-hardy", dieback:"freezes back, resprouts", tender:"frost-tender" };
+const POLL = { bees:"🐝 bees", butterflies:"🦋 butterflies", hummingbirds:"🐦 hummingbirds", moths:"🌙 moths" };
+const STATUS = {
+  planned:{label:"Planned", c:"#8a8576"}, planted:{label:"Planted", c:"#3c6638"},
+  thriving:{label:"Thriving", c:"#2e8b3e"}, ok:{label:"OK", c:"#7a9a3a"},
+  struggling:{label:"Struggling", c:"#d08a1a"}, dead:{label:"Dead", c:"#7a6f66"},
+  removed:{label:"Removed", c:"#a9a294"}
+};
+const FOLIAGE = "#6f9a5b";
+const RAD = Math.PI/180;
+const LIVE = s => s !== "dead" && s !== "removed";
+const INGROUND = s => ["planted","thriving","ok","struggling"].includes(s);
+
+// ─────────────────────────────────────────────── helpers
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clone = o => JSON.parse(JSON.stringify(o));
+const pad2 = n => String(n).padStart(2, "0");
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; };
+const ft = i => `${Math.round(i/12*10)/10} ft`;
+const ftIn = i => i < 12 ? `${Math.round(i)}″` : `${Math.floor(i/12)}′${i%12 ? Math.round(i%12)+"″" : ""}`;
+const typH = pl => (pl.heightIn[0] + pl.heightIn[1]) / 2;
+const newId = () => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const daysSince = d => Math.floor((Date.now() - Date.parse(d + "T12:00:00")) / 864e5);
+const abbr = pl => pl.common.replace(/\(.*?\)/g, "").split(/[\s-]+/).filter(Boolean).map(w => w[0].toUpperCase()).join("").slice(0, 3);
+const doy = s => { const d = new Date(s + "T12:00:00"); return Math.round((d - new Date(d.getFullYear(), 0, 0)) / 864e5); };
+const fmtSolar = h => { const hh = Math.floor(h), mm = Math.round((h - hh) * 60); const ap = hh >= 12 ? "pm" : "am"; return `${((hh + 11) % 12) + 1}:${pad2(mm)} ${ap}`; };
+
+// ─────────────────────────────────────────────── state
+let D, ui = {
+  tab: location.hash.slice(1) || "design",
+  month: new Date().getMonth() + 1,
+  selected: null, armed: null, view: "split", showRemoved: false,
+  sunDate: todayStr(), sunTime: 15, basedOn: null, dirty: false, conflict: false,
+};
+const P = id => D.plants.find(p => p.id === id);
+
+// localStorage can be unavailable (some file previews, strict privacy modes).
+// Fall back to memory so the page still works, and say edits won't persist.
+const store = (() => {
+  try { const k = "__pg"; localStorage.setItem(k, "1"); localStorage.removeItem(k); return localStorage; }
+  catch (e) { ui.noStorage = true; const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; }
+})();
+function loadState() {
+  const raw = store.getItem(LS_KEY);
+  if (raw) {
+    try {
+      const s = JSON.parse(raw);
+      ui.basedOn = s.basedOn; ui.dirty = !!s.dirty;
+      if (s.basedOn !== GARDEN_DATA.lastUpdated &&
+          JSON.stringify(s.data) !== JSON.stringify(GARDEN_DATA)) ui.conflict = true;
+      return s.data;
+    } catch (e) { console.warn("bad local state", e); }
+  }
+  ui.basedOn = GARDEN_DATA.lastUpdated;
+  return clone(GARDEN_DATA);
+}
+function save() {
+  store.setItem(LS_KEY, JSON.stringify({ data: D, basedOn: ui.basedOn, dirty: ui.dirty }));
+}
+function change(fn) { fn(); ui.dirty = true; save(); render(); }
+
+// ─────────────────────────────────────────────── bed geometry
+function stations() { return D.bed.stations.slice().sort((a, b) => a.x - b.x); }
+function depthAt(x) {
+  const s = stations();
+  if (!s.length) return 60;
+  if (x <= s[0].x) return s[0].d;
+  for (let i = 0; i < s.length - 1; i++) {
+    const a = s[i], b = s[i + 1];
+    if (x <= b.x) { const t = (x - a.x) / (b.x - a.x || 1); const t2 = (1 - Math.cos(Math.PI * t)) / 2; return a.d + (b.d - a.d) * t2; }
+  }
+  return s[s.length - 1].d;
+}
+const maxDepth = () => Math.max(...D.bed.stations.map(s => s.d), 24);
+function bedArea() { let a = 0; for (let x = 0; x < D.bed.lengthIn; x += 6) a += depthAt(x + 3) * Math.min(6, D.bed.lengthIn - x); return a / 144; }
+function bedPath(x0, x1) {
+  const pts = [];
+  for (let x = x0; x < x1; x += 6) pts.push([x, depthAt(x)]);
+  pts.push([x1, depthAt(x1)]);
+  return `M${x0} 0 L${x1} 0 ` + pts.reverse().map(([x, y]) => `L${x} ${y.toFixed(1)}`).join(" ") + " Z";
+}
+
+// ─────────────────────────────────────────────── sun model (fence only)
+function sunPos(lat, day, solarHour) {
+  const decl = 23.44 * Math.sin(2 * Math.PI * (284 + day) / 365) * RAD;
+  const h = (solarHour - 12) * 15 * RAD, phi = lat * RAD;
+  const alt = Math.asin(Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(h));
+  const az = Math.atan2(Math.sin(h), Math.cos(h) * Math.sin(phi) - Math.tan(decl) * Math.cos(phi)) + Math.PI; // from north, clockwise
+  return { alt, az };
+}
+// How far the fence's shadow reaches into the bed (inches), or 0 if the fence casts none on it.
+function shadowLen(sp) {
+  if (sp.alt <= 0) return Infinity;
+  if (D.bed.fenceType === "chain-link") return 0;
+  const c = Math.cos(sp.az - D.bed.fenceFacing * RAD);
+  if (c >= 0) return 0;                       // sun is out in front of the bed
+  return D.bed.fenceHeightIn * (-c) / Math.tan(sp.alt);
+}
+const sunCache = new Map();
+function sunHours(dIn, day) {
+  const k = Math.round(dIn) + "|" + day + "|" + D.bed.fenceHeightIn + "|" + D.bed.fenceFacing + "|" + D.bed.fenceType + "|" + D.bed.latitude;
+  if (sunCache.has(k)) return sunCache.get(k);
+  let am = 0, pm = 0, first = null, last = null;
+  for (let t = 0; t < 24; t += 1 / 12) {
+    const sp = sunPos(D.bed.latitude, day, t);
+    if (sp.alt <= 2 * RAD) continue;           // ignore the sun skimming the horizon
+    if (dIn > shadowLen(sp)) { if (t < 12) am += 1 / 12; else pm += 1 / 12; if (first === null) first = t; last = t; }
+  }
+  const r = { am, pm, hours: am + pm, first, last };
+  sunCache.set(k, r);
+  return r;
+}
+
+// ─────────────────────────────────────────────── plan rendering
+function plantSvg(p, month) {
+  const pl = P(p.plantId); if (!pl) return "";
+  if (!LIVE(p.status) && !ui.showRemoved) return "";
+  const r = pl.spreadIn / 2, dead = !LIVE(p.status);
+  const bloom = !dead && pl.bloom.includes(month);
+  const fill = dead ? "#a59d90" : bloom ? pl.color : FOLIAGE;
+  const sel = ui.selected === p.id;
+  const ring = sel ? "#141414" : STATUS[p.status].c;
+  const dash = p.status === "planned" ? ` stroke-dasharray="3 2"` : "";
+  let s = `<g class="plant" data-id="${p.id}" transform="translate(${p.x} ${p.y})">`;
+  s += `<title>${esc(pl.common)} · ${STATUS[p.status].label}${bloom ? " · in bloom" : ""}</title>`;
+  const op = dead ? .4 : bloom ? .85 : .55;
+  if (pl.tier === "vine") {
+    // a vine spreads along the fence, not out into the bed: draw it as a band on the fence line
+    s += `<ellipse rx="${r}" ry="5" fill="${fill}" fill-opacity="${op}" stroke="${ring}" stroke-width="${sel ? 2.4 : 1.3}"${dash}/>`;
+    if (!bloom && !dead) s += `<circle r="2.6" cx="${-r * .55}" fill="${pl.color}"/>`;
+    return s + `<text y="2" font-size="5.5" text-anchor="middle" fill="#1f2a1c" font-weight="600" pointer-events="none">${esc(abbr(pl))}</text></g>`;
+  }
+  s += `<circle r="${r}" fill="${fill}" fill-opacity="${op}" stroke="${ring}" stroke-width="${sel ? 2.4 : 1.3}"${dash}/>`;
+  if (!bloom && !dead) s += `<circle r="${Math.min(3.2, r * .3)}" cy="${r > 10 ? -r * .45 : 0}" fill="${pl.color}"/>`;
+  if (dead) s += `<path d="M${-r*.5} ${-r*.5}L${r*.5} ${r*.5}M${r*.5} ${-r*.5}L${-r*.5} ${r*.5}" stroke="#5d564d" stroke-width="1.4"/>`;
+  if (r >= 8) s += `<text y="${r > 10 ? 4 : 2}" font-size="${r > 14 ? 7 : 5.5}" text-anchor="middle" fill="#1f2a1c" font-weight="600" pointer-events="none">${esc(abbr(pl))}</text>`;
+  return s + "</g>";
+}
+function planInner(x0, x1, opts = {}) {
+  const L = D.bed.lengthIn, md = maxDepth(), uid = opts.uid || "p";
+  const path = bedPath(x0, x1);
+  let s = `<defs><clipPath id="${uid}clip"><path d="${path}"/></clipPath></defs>`;
+  s += `<rect x="${x0}" y="-7" width="${x1 - x0}" height="7" fill="var(--wood)"/>`;
+  for (let x = Math.ceil(x0 / 96) * 96; x <= x1; x += 96) s += `<rect x="${x - 2}" y="-9" width="4" height="9" fill="#7d5a3a"/>`;
+  s += `<path d="${path}" fill="var(--soil)"/>`;
+  s += `<g clip-path="url(#${uid}clip)" stroke="#c4ab80" stroke-width=".5">`;
+  for (let x = Math.ceil(x0 / 12) * 12; x <= x1; x += 12) s += `<line x1="${x}" y1="0" x2="${x}" y2="${md}" ${x % 48 ? 'stroke-dasharray="1 2"' : ""}/>`;
+  for (let y = 12; y < md; y += 12) s += `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke-dasharray="1 2"/>`;
+  s += `</g>`;
+  const md2 = maxDepth();
+  for (let x = Math.ceil(x0 / 48) * 48; x <= x1; x += 48)
+    s += `<text x="${x}" y="${md2 + 9}" font-size="6" text-anchor="middle" fill="#7b725f">${x / 12}′</text>`;
+  if (x0 === 0) s += `<text x="-8" y="${md2 / 2}" font-size="8" fill="#5c5446" font-weight="700" text-anchor="middle">${D.bed.northAt === "left" ? "N" : "S"}</text>`;
+  if (x1 === L) s += `<text x="${L + 8}" y="${md2 / 2}" font-size="8" fill="#5c5446" font-weight="700" text-anchor="middle">${D.bed.northAt === "left" ? "S" : "N"}</text>`;
+  s += `<text x="${x0 + 4}" y="-11" font-size="5.5" fill="#7b725f">fence · ${D.bed.fenceType} · ${ftIn(D.bed.fenceHeightIn)} tall</text>`;
+  s += `<text x="${x1 - 4}" y="${md2 + 17}" font-size="5.5" fill="#7b725f" text-anchor="end">yard (afternoon sun from this side) →</text>`;
+  const list = D.placements.filter(p => P(p.plantId) && p.x + P(p.plantId).spreadIn / 2 >= x0 && p.x - P(p.plantId).spreadIn / 2 <= x1);
+  // biggest first so small plants stay clickable on top; vines over the shrubs on the fence; selected last
+  const isVine = p => P(p.plantId).tier === "vine";
+  list.sort((a, b) => (a.id === ui.selected) - (b.id === ui.selected) || isVine(a) - isVine(b) || P(b.plantId).spreadIn - P(a.plantId).spreadIn);
+  s += list.map(p => plantSvg(p, opts.month ?? ui.month)).join("");
+  // shade goes over the plants so it reads at a glance
+  if (opts.shadow != null && opts.shadow > 0) {
+    const sh = opts.shadow; const pts = [];
+    for (let x = x0; x < x1; x += 6) pts.push(`${x},${Math.min(sh, depthAt(x)).toFixed(1)}`);
+    pts.push(`${x1},${Math.min(sh, depthAt(x1)).toFixed(1)}`);
+    s += `<polygon points="${x0},0 ${x1},0 ${pts.reverse().join(" ")}" fill="#1e2b4a" fill-opacity=".38" pointer-events="none"/>`;
+  }
+  return s;
+}
+function planRanges() {
+  const L = D.bed.lengthIn;
+  return ui.view === "split" ? [[0, Math.round(L / 2)], [Math.round(L / 2), L]] : [[0, L]];
+}
+function viewBoxFor(x0, x1) { const md = maxDepth(); return `${x0 - 16} -16 ${x1 - x0 + 32} ${md + 36}`; }
+
+let planSvgs = [], drag = null;
+function buildPlan() {
+  const wrap = $("#planWrap"); wrap.innerHTML = "";
+  planSvgs = planRanges().map(([x0, x1], i) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.dataset.x0 = x0; svg.dataset.x1 = x1; svg.dataset.i = i;
+    svg.addEventListener("pointerdown", onPlanDown);
+    svg.addEventListener("pointermove", onPlanMove);
+    svg.addEventListener("pointerup", onPlanUp);
+    svg.addEventListener("pointercancel", onPlanUp);
+    wrap.appendChild(svg);
+    return svg;
+  });
+  ui.builtView = ui.view + "|" + D.bed.lengthIn;
+}
+function renderPlan() {
+  if (ui.builtView !== ui.view + "|" + D.bed.lengthIn) buildPlan();
+  planSvgs.forEach((svg, i) => {
+    const x0 = +svg.dataset.x0, x1 = +svg.dataset.x1;
+    svg.setAttribute("viewBox", viewBoxFor(x0, x1));
+    svg.innerHTML = planInner(x0, x1, { uid: "d" + i });
+  });
+  $$("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === ui.view));
+  const pl = ui.armed && P(ui.armed);
+  $("#planHint").innerHTML = pl ? `Placing <b>${esc(pl.common)}</b>: click the bed (<kbd>Esc</kbd> to stop)` : "";
+}
+function svgPoint(svg, e) { const m = svg.getScreenCTM().inverse(); const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return { x: pt.x, y: pt.y }; }
+function onPlanDown(e) {
+  const svg = e.currentTarget, pt = svgPoint(svg, e);
+  const g = e.target.closest(".plant");
+  if (g && !ui.armed) {
+    const p = D.placements.find(q => q.id === g.dataset.id);
+    ui.selected = p.id;
+    drag = { id: p.id, dx: p.x - pt.x, dy: p.y - pt.y, moved: false, svg };
+    svg.setPointerCapture(e.pointerId);
+    renderPlan(); renderDetail(); renderElev();
+    return;
+  }
+  if (ui.armed) {
+    const L = D.bed.lengthIn, x = clamp(pt.x, 0, L);
+    if (pt.y < -12 || pt.y > depthAt(x) + 12) return;
+    const pl = P(ui.armed);
+    const y = clamp(pt.y, pl.tier === "vine" ? 2 : 2, Math.max(2, depthAt(x) - 2));
+    const np = { id: newId(), plantId: pl.id, x: Math.round(x), y: Math.round(y), status: "planned", planted: null, source: "", cost: null, notes: "", log: [] };
+    change(() => { D.placements.push(np); ui.selected = np.id; if (!e.shiftKey) ui.armed = null; });
+    return;
+  }
+  ui.selected = null; render();
+}
+function onPlanMove(e) {
+  if (!drag) return;
+  const pt = svgPoint(drag.svg, e), p = D.placements.find(q => q.id === drag.id);
+  const L = D.bed.lengthIn;
+  p.x = Math.round(clamp(pt.x + drag.dx, 0, L));
+  p.y = Math.round(clamp(pt.y + drag.dy, 1, depthAt(p.x)));
+  drag.moved = true;
+  $$(`.plant[data-id="${p.id}"]`).forEach(g => g.setAttribute("transform", `translate(${p.x} ${p.y})`));
+}
+function onPlanUp() {
+  if (!drag) return;
+  const moved = drag.moved; drag = null;
+  if (moved) change(() => {});
+}
+
+// ─────────────────────────────────────────────── elevation
+function renderElev() {
+  const L = D.bed.lengthIn, fh = D.bed.fenceHeightIn, md = maxDepth();
+  const live = D.placements.filter(p => LIVE(p.status) && P(p.plantId));
+  const shownH = pl => pl.tier === "vine" ? Math.min(typH(pl), fh) : typH(pl);   // vines stop at the fence top
+  const maxH = Math.max(fh, ...live.map(p => shownH(P(p.plantId)))) + 14;
+  let s = `<svg viewBox="-16 ${-maxH} ${L + 32} ${maxH + 18}" style="width:100%;height:auto;display:block">`;
+  s += `<rect x="-16" y="${-maxH}" width="${L + 32}" height="${maxH}" fill="#eef4f7"/>`;
+  for (let h = 24; h < maxH; h += 24) s += `<line x1="-16" x2="${L + 16}" y1="${-h}" y2="${-h}" stroke="#d3dde2" stroke-dasharray="2 3" stroke-width=".6"/><text x="-14" y="${-h - 1.5}" font-size="6" fill="#8a9aa3">${h / 12}′</text>`;
+  s += `<rect x="0" y="${-fh}" width="${L}" height="${fh}" fill="var(--wood)" fill-opacity=".55"/>`;
+  for (let x = 0; x <= L; x += 96) s += `<rect x="${x - 2}" y="${-fh - 3}" width="4" height="${fh + 3}" fill="#7d5a3a" fill-opacity=".7"/>`;
+  live.slice().sort((a, b) => a.y - b.y).forEach(p => {
+    const pl = P(p.plantId), h = typH(pl), w = pl.spreadIn, t = clamp(p.y / md, 0, 1);
+    const g = Math.round(110 + t * 60), col = `rgb(${Math.round(70 + t * 50)},${g},${Math.round(60 + t * 35)})`;
+    const bloom = pl.bloom.includes(ui.month), op = p.status === "planned" ? .7 : 1, sel = p.id === ui.selected;
+    s += `<g opacity="${op}"><title>${esc(pl.common)}: about ${ftIn(h)} tall</title>`;
+    if (pl.tier === "vine") {
+      const vh = Math.min(h, fh);
+      s += `<rect x="${p.x - w / 2}" y="${-vh}" width="${w}" height="${vh}" rx="6" fill="${col}" fill-opacity=".75"${sel ? ' stroke="#111" stroke-width="1.5"' : ""}/>`;
+      if (bloom) for (let i = 0; i < 7; i++) s += `<circle cx="${p.x - w / 2 + 5 + ((i * 37) % (w - 10))}" cy="${-vh + 6 + ((i * 23) % (vh - 12))}" r="2.6" fill="${pl.color}"/>`;
+    } else {
+      s += `<ellipse cx="${p.x}" cy="${-h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${col}"${sel ? ' stroke="#111" stroke-width="1.5"' : ' stroke="rgba(0,0,0,.12)" stroke-width=".6"'}/>`;
+      if (bloom) s += `<ellipse cx="${p.x}" cy="${-h * .8}" rx="${w * .36}" ry="${Math.max(2.5, h * .16)}" fill="${pl.color}" fill-opacity=".92"/>`;
+    }
+    s += `</g>`;
+  });
+  s += `<rect x="-16" y="0" width="${L + 32}" height="18" fill="#cdb489"/>`;
+  s += `<text x="-8" y="11" font-size="7" font-weight="700" fill="#5c5446" text-anchor="middle">${D.bed.northAt === "left" ? "N" : "S"}</text><text x="${L + 8}" y="11" font-size="7" font-weight="700" fill="#5c5446" text-anchor="middle">${D.bed.northAt === "left" ? "S" : "N"}</text>`;
+  $("#elev").innerHTML = s + "</svg>";
+}
+
+// ─────────────────────────────────────────────── design checks
+function avoidMatch(pl) {
+  const b = pl.botanical.toLowerCase();
+  return D.avoid.find(a => a.botanical.toLowerCase().split(/[\s/(),]+/).filter(w => w.length > 3).slice(0, 2).every(w => b.includes(w)));
+}
+function computeWarnings() {
+  const W = [], eqx = doy(new Date().getFullYear() + "-03-20");
+  const live = D.placements.filter(p => LIVE(p.status) && P(p.plantId)), thirsty = {};
+  for (const pl of D.plants) {
+    const a = avoidMatch(pl);
+    if (a) W.push({ lvl: "bad", ids: [], text: `${pl.common} (${pl.botanical}) matches the do-not-plant list: ${a.why}` });
+  }
+  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+    const a = live[i], b = live[j], pa = P(a.plantId), pb = P(b.plantId);
+    if (pa.tier === "vine" || pb.tier === "vine") continue;
+    const dist = Math.hypot(a.x - b.x, a.y - b.y), need = (pa.spreadIn + pb.spreadIn) / 2;
+    if (pa.tier !== "ground" && pb.tier !== "ground" && dist < need * .6)
+      W.push({ lvl: "warn", ids: [a.id, b.id], text: `${pa.common} and ${pb.common} are crowded: ${ft(dist)} apart, want about ${ft(need)}.` });
+    if (Math.abs(a.x - b.x) < need * .5) {
+      const [bk, fr] = a.y < b.y ? [a, b] : [b, a], hb = typH(P(bk.plantId)), hf = typH(P(fr.plantId));
+      if (fr.y - bk.y > 6 && hf > hb + 12)
+        W.push({ lvl: "warn", ids: [fr.id, bk.id], text: `${P(fr.plantId).common} (~${ftIn(hf)}) stands in front of shorter ${P(bk.plantId).common} (~${ftIn(hb)}).` });
+    }
+    if (dist < 36 && pa.water !== pb.water && [pa.water, pb.water].includes("high") && [pa.water, pb.water].includes("low")) {
+      const [wet, dry] = pa.water === "high" ? [a, b] : [b, a];
+      (thirsty[wet.id] = thirsty[wet.id] || new Set()).add(P(dry.plantId).common);
+    }
+  }
+  for (const [id, drys] of Object.entries(thirsty)) {
+    const p = live.find(q => q.id === id);
+    W.push({ lvl: "info", ids: [id], text: `${P(p.plantId).common} at ${ft(p.x)} is thirsty, but its neighbors (${[...drys].join(", ")}) like it dry. In sand, hand-water it alone or move it next to other thirsty plants.` });
+  }
+  for (const p of live) {
+    const pl = P(p.plantId);
+    if (p.y > depthAt(p.x) + 2) W.push({ lvl: "warn", ids: [p.id], text: `${pl.common} at ${ft(p.x)} is outside the bed.` });
+    if (pl.tier === "vine" && p.y > 18) W.push({ lvl: "info", ids: [p.id], text: `${pl.common} is ${ft(p.y)} from the fence; vines need to be against it to climb.` });
+    const need = { full: 6, "full-part": 4, part: 0 }[pl.light];
+    const sh = sunHours(p.y, eqx).hours;
+    // vines skip this: they climb up into the sun
+    if (pl.tier !== "vine" && sh < need - .25) W.push({ lvl: "warn", ids: [p.id], text: `${pl.common} at ${ft(p.y)} from the fence gets ~${sh.toFixed(1)} h of sun at the equinox; it wants ${need}+.` });
+  }
+  const gaps = [];
+  for (let m = 1; m <= 12; m++) if (!live.some(p => P(p.plantId).bloom.includes(m))) gaps.push(MONTHS[m - 1]);
+  if (gaps.length) W.push({ lvl: "gap", ids: [], text: `Nothing in bloom: ${gaps.join(", ")}.` });
+  const thin = [];
+  for (let m = 3; m <= 11; m++) { const n = new Set(live.filter(p => P(p.plantId).bloom.includes(m)).map(p => p.plantId)).size; if (n > 0 && n < 3) thin.push(MONTHS[m - 1]); }
+  if (thin.length) W.push({ lvl: "gap", ids: [], text: `Fewer than 3 species flowering in: ${thin.join(", ")}.` });
+  const non = new Set(live.filter(p => !P(p.plantId).native).map(p => P(p.plantId).common));
+  if (non.size) W.push({ lvl: "info", ids: [], text: `Not native: ${[...non].join(", ")}.` });
+  return W;
+}
+function renderWarnings() {
+  const W = computeWarnings();
+  $("#warns").innerHTML = W.length ? W.map((w, i) => `<li class="${w.lvl === "warn" ? "" : w.lvl}" data-i="${i}">${esc(w.text)}</li>`).join("")
+    : `<li class="info">No problems found. Crowding, height order, sun, bloom gaps, and invasives all check out.</li>`;
+  $$("#warns li[data-i]").forEach(li => li.onclick = () => { const w = W[+li.dataset.i]; if (w.ids[0]) { ui.selected = w.ids[0]; render(); } });
+}
+
+// ─────────────────────────────────────────────── palette + detail
+function renderPalette() {
+  const q = ($("#palSearch").value || "").toLowerCase();
+  let s = "";
+  for (const [tier, label] of Object.entries(TIERS)) {
+    const list = D.plants.filter(p => p.tier === tier && (!q || (p.common + " " + p.botanical).toLowerCase().includes(q)));
+    if (!list.length) continue;
+    s += `<h4>${label}</h4>`;
+    s += list.map(p => `<div class="pi${ui.armed === p.id ? " armed" : ""}" data-pid="${p.id}" title="${esc(p.botanical)}"><span class="sw" style="background:${p.color}"></span><span class="nm">${esc(p.common)}<br><span class="ht">${ftIn(p.heightIn[0])}–${ftIn(p.heightIn[1])} · ${p.bloom.map(m => MONTHS[m - 1][0]).join("")}</span></span>${p.bloom.includes(ui.month) ? "🌸" : ""}</div>`).join("");
+  }
+  $("#palette").innerHTML = s;
+  $$("#palette .pi").forEach(el => el.onclick = () => { ui.armed = ui.armed === el.dataset.pid ? null : el.dataset.pid; ui.selected = null; render(); });
+}
+function monthBar(pl) {
+  return `<div class="mbar">${MONTHS.map((m, i) => `<span class="${pl.bloom.includes(i + 1) ? "b" : ""}${ui.month === i + 1 ? " now" : ""}" style="${pl.bloom.includes(i + 1) ? `background:${pl.color}` : ""}">${m[0]}</span>`).join("")}</div>`;
+}
+function factsHTML(pl) {
+  const chips = [
+    pl.native ? `<span class="chip nat">FL native</span>` : `<span class="chip non">not native</span>`,
+    `<span class="chip">${TIERS[pl.tier]}</span>`,
+    `<span class="chip">${ftIn(pl.heightIn[0])}–${ftIn(pl.heightIn[1])} tall</span>`,
+    `<span class="chip">${ftIn(pl.spreadIn)} wide</span>`,
+    `<span class="chip">☀ ${LIGHT[pl.light]}</span>`,
+    `<span class="chip">💧 ${pl.water}</span>`,
+    `<span class="chip">❄ ${FROST[pl.frost] || pl.frost}</span>`,
+  ];
+  return `<div class="chips">${chips.join("")}</div>${monthBar(pl)}
+    <div class="small">${pl.pollinators.map(x => POLL[x] || x).join(" · ")}</div>
+    ${pl.hostFor && pl.hostFor.length ? `<div class="small" style="margin-top:4px">🐛 <b>Host plant for:</b> ${esc(pl.hostFor.join(", "))}</div>` : ""}
+    ${pl.nativeNote ? `<p class="note muted">${esc(pl.nativeNote)}</p>` : ""}
+    ${pl.notes ? `<p class="note">${esc(pl.notes)}</p>` : ""}
+    ${pl.cautions ? `<p class="caut">⚠ ${esc(pl.cautions)}</p>` : ""}`;
+}
+function waterAdvice(p) {
+  const pl = P(p.plantId);
+  if (!INGROUND(p.status) || !p.planted) return null;
+  const d = daysSince(p.planted);
+  if (d < 0) return null;
+  if (d <= 14) return { phase: "New (weeks 1–2)", freq: "every 1–2 days; don't let the rootball dry out", d, pri: 3 };
+  if (d <= 56) return { phase: "Establishing (weeks 3–8)", freq: "every 2–4 days", d, pri: 2 };
+  if (d <= 112) return { phase: "Rooting out", freq: "weekly if there's been no rain", d, pri: 1 };
+  return { phase: "Established", freq: { low: "only in a long drought", moderate: "weekly in dry spells", high: "1–2× a week without rain" }[pl.water], d, pri: pl.water === "high" ? 1 : 0 };
+}
+function renderDetail() {
+  const el = $("#detail");
+  const p = D.placements.find(q => q.id === ui.selected);
+  if (!p) {
+    const pl = ui.armed && P(ui.armed);
+    if (pl) { el.innerHTML = `<div class="dh"><span class="sw big" style="background:${pl.color}"></span><div><h3>${esc(pl.common)}</h3><i>${esc(pl.botanical)}</i></div></div>${factsHTML(pl)}<p class="hint">Click in the bed to place it.</p>`; return; }
+    const live = D.placements.filter(q => LIVE(q.status));
+    el.innerHTML = `<h3>Nothing selected</h3>
+      <p class="hint">Click a plant in the plan to see it and track it. Pick one from the list on the left to add more.</p>
+      <p class="small">${live.length} plants · ${new Set(live.map(q => q.plantId)).size} species · bed ≈ ${Math.round(bedArea())} sq ft</p>
+      <p class="small muted">West-facing: the fence shades the bed in the morning, then it bakes all afternoon. Tall plants at the back don't shade the front ones, because the hot sun comes from the yard side.</p>`;
+    return;
+  }
+  const pl = P(p.plantId), wa = waterAdvice(p);
+  el.innerHTML = `<div class="dh"><span class="sw big" style="background:${pl.color}"></span><div><h3>${esc(pl.common)}</h3><i>${esc(pl.botanical)}</i></div></div>
+    ${factsHTML(pl)}
+    <div class="small muted">${ft(p.x)} from the ${D.bed.northAt === "left" ? "north" : "south"} end · ${ft(p.y)} out from the fence · ~${sunHours(p.y, doy(ui.sunDate)).hours.toFixed(1)} h sun on ${ui.sunDate.slice(5)}</div>
+    <h4>Tracking</h4>
+    <label><span>Status</span> <select data-f="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${p.status === k ? " selected" : ""}>${v.label}</option>`).join("")}</select></label>
+    <label><span>Planted</span> <input type="date" data-f="planted" value="${p.planted || ""}"></label>
+    <label><span>Source</span> <input data-f="source" value="${esc(p.source)}" placeholder="nursery / seed / friend"></label>
+    <label><span>Cost $</span> <input type="number" step="0.01" min="0" data-f="cost" value="${p.cost ?? ""}" style="width:90px"></label>
+    <label><span>Notes</span><textarea data-f="notes">${esc(p.notes)}</textarea></label>
+    ${wa ? `<p class="small">💧 <b>${wa.phase}</b> (day ${wa.d}): water ${wa.freq}.</p>` : ""}
+    <h4>Log</h4>
+    <div class="log">${p.log.length ? p.log.slice().reverse().map(l => `<div><time>${l.date}</time>${l.status ? `<span class="st" style="background:${STATUS[l.status]?.c || "#999"}">${STATUS[l.status]?.label || l.status}</span> ` : ""}${esc(l.note)}</div>`).join("") : `<span class="muted">No entries yet.</span>`}</div>
+    <form id="logForm" style="margin-top:6px"><div class="row"><input type="date" name="date" value="${todayStr()}"><select name="status"><option value="">no status change</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("")}</select></div>
+      <textarea name="note" placeholder="New growth, blooming, aphids, caterpillars…" style="margin-top:4px"></textarea><button class="primary">Add log entry</button></form>
+    <div class="row" style="margin-top:10px"><button data-act="dup">Duplicate</button><span class="grow"></span><button data-act="del" class="danger">Delete</button></div>`;
+  $$("[data-f]", el).forEach(inp => inp.onchange = () => change(() => {
+    const f = inp.dataset.f; let v = inp.value;
+    if (f === "cost") v = v === "" ? null : +v;
+    if (f === "planted") v = v || null;
+    if (f === "status" && v !== p.status) {
+      p.log.push({ date: todayStr(), status: v, note: `${STATUS[p.status].label} → ${STATUS[v].label}` });
+      if (INGROUND(v) && !p.planted) p.planted = todayStr();
+    }
+    p[f] = v;
+  }));
+  $("#logForm").onsubmit = e => {
+    e.preventDefault(); const f = e.target;
+    if (!f.note.value.trim() && !f.status.value) return;
+    change(() => {
+      const st = f.status.value || null;
+      p.log.push({ date: f.date.value || todayStr(), status: st, note: f.note.value.trim() });
+      p.log.sort((a, b) => a.date.localeCompare(b.date));
+      if (st) { p.status = st; if (INGROUND(st) && !p.planted) p.planted = f.date.value || todayStr(); }
+    });
+  };
+  $$("[data-act]", el).forEach(b => b.onclick = () => {
+    if (b.dataset.act === "dup") change(() => { const n = { ...clone(p), id: newId(), x: clamp(p.x + pl.spreadIn, 0, D.bed.lengthIn), status: "planned", planted: null, log: [] }; D.placements.push(n); ui.selected = n.id; });
+    if (b.dataset.act === "del") deleteSelected();
+  });
+}
+function deleteSelected() {
+  const p = D.placements.find(q => q.id === ui.selected); if (!p) return;
+  if ((p.log.length || INGROUND(p.status)) && !confirm(`Delete ${P(p.plantId).common} and its log for good?\n\nTo keep its history, set status to Dead or Removed instead.`)) return;
+  change(() => { D.placements = D.placements.filter(q => q.id !== p.id); ui.selected = null; });
+}
+
+// ─────────────────────────────────────────────── bloom tab
+function renderBloom() {
+  const all = $("#bloomAll").checked;
+  const live = D.placements.filter(p => LIVE(p.status) && P(p.plantId));
+  const counts = {}; live.forEach(p => counts[p.plantId] = (counts[p.plantId] || 0) + 1);
+  const ids = all ? D.plants.map(p => p.id) : Object.keys(counts);
+  const rows = ids.map(P).filter(Boolean).sort((a, b) => Math.min(...a.bloom) - Math.min(...b.bloom) || a.common.localeCompare(b.common));
+  let s = `<table class="bloomtbl"><thead><tr><th>Plant</th><th>#</th>${MONTHS.map((m, i) => `<th class="${ui.month === i + 1 ? "now" : ""}" style="text-align:center">${m}</th>`).join("")}</tr></thead><tbody>`;
+  s += rows.map(pl => `<tr><td><span class="sw" style="background:${pl.color}"></span> ${esc(pl.common)}${pl.hostFor?.length ? " 🐛" : ""}</td><td>${counts[pl.id] || ""}</td>${MONTHS.map((m, i) => `<td class="m${ui.month === i + 1 ? " now" : ""}"><div style="${pl.bloom.includes(i + 1) ? `background:${pl.color}` : ""}"></div></td>`).join("")}</tr>`).join("");
+  s += `</tbody><tfoot><tr><td>Species in bloom</td><td></td>${MONTHS.map((m, i) => { const n = rows.filter(pl => pl.bloom.includes(i + 1) && (all || counts[pl.id])).length; return `<td style="text-align:center;color:${n === 0 ? "var(--bad)" : n < 3 ? "var(--warn)" : "var(--ok)"}">${n}</td>`; }).join("")}</tr></tfoot></table>`;
+  $("#bloomTable").innerHTML = rows.length ? s : `<p class="muted">No plants placed yet.</p>`;
+}
+
+// ─────────────────────────────────────────────── sun tab
+function renderSun() {
+  const day = doy(ui.sunDate), sp = sunPos(D.bed.latitude, day, ui.sunTime), sh = shadowLen(sp);
+  $("#sunDate").value = ui.sunDate; $("#sunTime").value = ui.sunTime;
+  const up = sp.alt > 0;
+  $("#sunTimeLabel").textContent = `${fmtSolar(ui.sunTime)} · ${up ? `sun ${Math.round(sp.alt / RAD)}° up, bearing ${Math.round(sp.az / RAD)}°` : "sun down"}`;
+  const L = D.bed.lengthIn;
+  $("#sunPlan").innerHTML = `<svg viewBox="${viewBoxFor(0, L)}">${planInner(0, L, { uid: "s", shadow: up ? sh : Infinity, month: +ui.sunDate.slice(5, 7) })}</svg>`;
+  const md = maxDepth(); const rowsD = [12, 24, 36, 48, 60, 72].filter(d => d <= md + 6);
+  const h = rowsD.map(d => [d, sunHours(d - 6, day)]);
+  $("#sunSummary").innerHTML = !up ? "The sun is down." : sh === 0 ? "No fence shadow in the bed right now; the sun is on the yard side." :
+    `The fence shadow reaches <b>${sh === Infinity ? "everywhere" : ft(sh)}</b> into the bed. ` + h.map(([d, r]) => `${d / 12}′ out: ${r.hours.toFixed(1)} h`).join(" · ");
+  // chart: hours vs distance
+  const W = 360, H = 170, steps = []; for (let d = 3; d <= md; d += 6) steps.push(d);
+  const bw = (W - 40) / steps.length;
+  let c = `<svg viewBox="0 0 ${W} ${H + 24}" style="width:100%;max-height:300px;height:auto">`;
+  for (let hr = 0; hr <= 14; hr += 2) { const y = H - hr / 14 * (H - 10); c += `<line x1="34" x2="${W}" y1="${y}" y2="${y}" stroke="#eee4d2"/><text x="30" y="${y + 3}" font-size="9" text-anchor="end" fill="#8a826f">${hr}h</text>`; }
+  const y6 = H - 6 / 14 * (H - 10); c += `<line x1="34" x2="${W}" y1="${y6}" y2="${y6}" stroke="#c0661c" stroke-dasharray="4 3"/><text x="${W - 2}" y="${y6 - 3}" font-size="9" text-anchor="end" fill="#c0661c">full sun = 6h</text>`;
+  steps.forEach((d, i) => {
+    const r = sunHours(d, day), x = 38 + i * bw, ha = r.am / 14 * (H - 10), hp = r.pm / 14 * (H - 10);
+    c += `<rect x="${x}" y="${H - hp}" width="${bw - 3}" height="${hp}" fill="#e8962a"><title>${ft(d)}: ${r.pm.toFixed(1)} h afternoon</title></rect>`;
+    c += `<rect x="${x}" y="${H - hp - ha}" width="${bw - 3}" height="${ha}" fill="#f3cd6b"><title>${ft(d)}: ${r.am.toFixed(1)} h morning</title></rect>`;
+    if (i % 2 === 0) c += `<text x="${x + bw / 2}" y="${H + 12}" font-size="9" text-anchor="middle" fill="#8a826f">${Math.round(d / 12 * 2) / 2}′</text>`;
+  });
+  c += `<text x="${W / 2}" y="${H + 23}" font-size="9" text-anchor="middle" fill="#8a826f">distance from fence → yard</text></svg>`;
+  c += `<div class="legend"><span><i style="background:#f3cd6b"></i>morning</span><span><i style="background:#e8962a"></i>afternoon</span></div>`;
+  $("#sunChart").innerHTML = c;
+  // year table
+  const yr = ui.sunDate.slice(0, 4);
+  let t = `<table><thead><tr><th>Month</th>${rowsD.map(d => `<th>${d / 12}′ out</th>`).join("")}</tr></thead><tbody>`;
+  for (let m = 1; m <= 12; m++) {
+    const dd = doy(`${yr}-${pad2(m)}-15`);
+    t += `<tr><td>${MONTHS[m - 1]}</td>${rowsD.map(d => { const r = sunHours(d - 6, dd).hours; return `<td style="background:rgba(232,150,42,${(r / 14).toFixed(2)})">${r.toFixed(1)}</td>`; }).join("")}</tr>`;
+  }
+  $("#sunYear").innerHTML = t + "</tbody></table>";
+}
+
+// ─────────────────────────────────────────────── tracker tab
+function renderTracker() {
+  const pl = D.placements.filter(p => P(p.plantId));
+  const ground = pl.filter(p => INGROUND(p.status)), everPlanted = pl.filter(p => p.status !== "planned");
+  const dead = pl.filter(p => p.status === "dead"), live = pl.filter(p => LIVE(p.status));
+  const spent = pl.reduce((a, p) => a + (+p.cost || 0), 0);
+  const natives = live.filter(p => P(p.plantId).native).length;
+  const stat = (b, s) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`;
+  $("#stats").innerHTML = [
+    stat(pl.filter(p => p.status === "planned").length, "planned"),
+    stat(ground.length, "in the ground"),
+    stat(pl.filter(p => p.status === "thriving").length, "thriving"),
+    stat(pl.filter(p => p.status === "struggling").length, "struggling"),
+    stat(dead.length, "lost"),
+    stat(everPlanted.length ? Math.round((1 - dead.length / everPlanted.length) * 100) + "%" : "–", "survival"),
+    stat(live.length ? Math.round(natives / live.length * 100) + "%" : "–", "native"),
+    stat("$" + spent.toFixed(0), "spent"),
+  ].join("");
+  const wa = ground.map(p => ({ p, w: waterAdvice(p) })).filter(x => x.w).sort((a, b) => b.w.pri - a.w.pri);
+  const groups = {}; wa.forEach(({ p, w }) => { const k = `${w.phase}: water ${w.freq}`; (groups[k] = groups[k] || []).push(p); });
+  $("#watering").innerHTML = wa.length ? Object.entries(groups).map(([k, ps]) => `<p class="small"><b>${esc(k)}</b><br>${ps.map(p => esc(P(p.plantId).common)).join(", ")}</p>`).join("") +
+    `<p class="hint">Skip a day after ¼″ or more of rain. Water early, not 10 am–4 pm. Soak the rootball, not the mulch. Schedule follows <a href="https://edis.ifas.ufl.edu/publication/EP391" target="_blank" rel="noopener">UF/IFAS EP391</a> (every 2–4 days in North/Central Florida until roots reach the canopy edge), with extra water the first two weeks for small pots.</p>`
+    : `<p class="muted">Nothing in the ground yet. When you plant something, set its status to Planted and the watering schedule starts here.</p>`;
+  const recent = pl.flatMap(p => p.log.map(l => ({ ...l, p }))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15);
+  $("#recentLog").innerHTML = recent.length ? recent.map(l => `<div><time>${l.date}</time><b>${esc(P(l.p.plantId).common)}</b> ${l.status ? `<span class="st" style="background:${STATUS[l.status]?.c}">${STATUS[l.status]?.label}</span>` : ""} ${esc(l.note)}</div>`).join("") : `<span class="muted">No log entries yet.</span>`;
+  const f = $("#trkFilter").value;
+  const rows = pl.filter(p => f === "all" ? true : f === "ground" ? INGROUND(p.status) : f === "planned" ? p.status === "planned" : ["struggling", "dead"].includes(p.status)).sort((a, b) => a.x - b.x || a.y - b.y);
+  $("#trackTable").innerHTML = `<table><thead><tr><th>Plant</th><th>Where</th><th>Status</th><th>Planted</th><th>Light / water</th><th>Last note</th></tr></thead><tbody>` +
+    rows.map(p => { const q = P(p.plantId), last = p.log[p.log.length - 1];
+      return `<tr class="click" data-id="${p.id}"><td><span class="sw" style="background:${q.color}"></span> ${esc(q.common)}</td><td class="small">${ft(p.x)} along, ${ft(p.y)} out</td>
+        <td><span class="st" style="background:${STATUS[p.status].c}">${STATUS[p.status].label}</span></td><td class="small">${p.planted ? `${p.planted}<br><span class="muted">${daysSince(p.planted)} days</span>` : "–"}</td>
+        <td class="small">${LIGHT[q.light]} · ${q.water}</td><td class="small">${last ? `${last.date}: ${esc(last.note)}` : ""}</td></tr>`; }).join("") + `</tbody></table>`;
+  $$("#trackTable tr.click").forEach(tr => tr.onclick = () => { ui.selected = tr.dataset.id; setTab("design"); });
+}
+
+// ─────────────────────────────────────────────── plants tab
+function renderPlants() {
+  $("#avoidList").innerHTML = D.avoid.map(a => `<li><b>${esc(a.common)}</b> <i class="muted">${esc(a.botanical)}</i><br><span class="small">${esc(a.why)}</span></li>`).join("");
+  const tier = $("#catTier").value;
+  $("#catalog").innerHTML = D.plants.filter(p => !tier || p.tier === tier).map(pl => {
+    const n = D.placements.filter(p => p.plantId === pl.id && LIVE(p.status)).length;
+    return `<div class="card" style="margin:0"><div class="dh"><span class="sw big" style="background:${pl.color}"></span><div class="grow"><h3>${esc(pl.common)}</h3><i>${esc(pl.botanical)}</i></div></div>
+      ${factsHTML(pl)}<div class="row"><span class="small muted">${n} in plan</span><span class="grow"></span><button data-place="${pl.id}">Place in bed</button></div></div>`;
+  }).join("");
+  $$("[data-place]").forEach(b => b.onclick = () => { ui.armed = b.dataset.place; ui.selected = null; setTab("design"); });
+}
+
+// ─────────────────────────────────────────────── sanctuary tab
+const FEATURES = {
+  birdbath: "Birdbath or shallow water dish", puddlingStation: "Butterfly puddling station (wet sand + pinch of salt)",
+  pond: "Pond or water garden", beeHotel: "Bee hotel / nesting box", bareGround: "Bare, unmulched sandy patches (ground-nesting bees)",
+  brushPile: "Brush or log pile", rockPile: "Rock pile or wall", matureTrees: "Mature trees in the yard", leafLitter: "Leaves left in beds over winter",
+};
+const PRACTICES = {
+  noPesticides: "No insecticides (incl. neonicotinoids, mosquito fogging)", noSyntheticFertilizer: "No synthetic fertilizer",
+  mulch: "Mulch beds", compost: "Compost", removeInvasives: "Remove invasive plants", reduceLawn: "Reduce lawn area",
+  dripIrrigation: "Drip / hand watering (no overhead sprinklers)", rainBarrel: "Capture rainwater", signPosted: "Habitat sign posted / spread the word",
+};
+const PROGRAMS = {
+  nwf: { name: "NWF Certified Wildlife Habitat", url: "https://www.nwf.org/CERTIFY", fee: "about $20–25 application fee; sign optional" },
+  waystation: { name: "Monarch Watch Monarch Waystation", url: "https://monarchwatch.org/waystations/", fee: "about $16 application fee; sign optional" },
+  xerces: { name: "Xerces Society Pollinator Protection Pledge", url: "https://xerces.org/pollinator-conservation/pollinator-protection-pledge", fee: "free; sign available for a donation" },
+};
+function renderSanctuary() {
+  const S = D.sanctuary, usePlanned = $("#sancPlanned").checked;
+  const allLive = D.placements.filter(p => LIVE(p.status) && P(p.plantId));
+  const real = allLive.filter(p => INGROUND(p.status));
+  const mark = (realOk, planOk) => realOk ? "y" : (usePlanned && planOk) ? "p" : "n";
+  const ic = { y: "✓", p: "◐", n: "✗" };
+  const req = (state, text, why) => `<div class="req"><span class="ic ${state}">${ic[state]}</span><div>${text}${why ? `<div class="why">${why}</div>` : ""}</div></div>`;
+  const F = S.features, PR = S.practices;
+  const calc = set => {
+    const sp = new Set(set.map(p => p.plantId)).size, pls = set.map(p => P(p.plantId));
+    const food = new Set(pls.flatMap(pl => pl.provides || []));
+    const host = pls.filter(pl => pl.hostFor && pl.hostFor.length).length;
+    const shrubs = pls.filter(pl => pl.tier === "back").length;
+    const ground = pls.filter(pl => pl.tier === "ground").length;
+    const native = pls.length ? pls.filter(pl => pl.native).length / pls.length : 0;
+    const milk = pls.filter(pl => /^Asclepias/.test(pl.botanical));
+    const milkSp = new Set(milk.map(pl => pl.botanical)).size;
+    const nectarIn = ms => pls.some(pl => (pl.provides || []).includes("nectar") && pl.bloom.some(m => ms.includes(m)));
+    return { sp, food, host, shrubs, ground, native, milk: milk.length, milkSp, spring: nectarIn([3, 4, 5]), summer: nectarIn([6, 7, 8]), fall: nectarIn([9, 10, 11]) };
+  };
+  const R = calc(real), A = calc(allLive);
+  const water = F.birdbath || F.puddlingStation || F.pond;
+  const coverN = (x) => (x.shrubs >= 3) + (x.ground > 0) + !!F.brushPile + !!F.rockPile + !!F.matureTrees;
+  const youngN = (x) => (x.host > 0) + (x.shrubs >= 3) + !!F.beeHotel + !!F.matureTrees + !!F.pond;
+  const sustN = (x) => (x.native >= .7) + !!PR.removeInvasives + !!PR.noPesticides + !!PR.noSyntheticFertilizer + !!PR.compost + !!PR.mulch + !!PR.dripIrrigation + !!PR.rainBarrel + !!PR.reduceLawn;
+  const eqx = doy(new Date().getFullYear() + "-03-20"), midSun = sunHours(maxDepth() / 2, eqx).hours;
+  const appRow = k => { const a = S.applications.find(x => x.program === k) || {}; return `<div class="row" style="margin-top:10px"><select data-app="${k}" data-f="status">${["not started", "ready", "applied", "certified"].map(s => `<option${a.status === s ? " selected" : ""}>${s}</option>`).join("")}</select>
+    <input type="date" data-app="${k}" data-f="date" value="${a.date || ""}"><input data-app="${k}" data-f="ref" value="${esc(a.ref || "")}" placeholder="cert #" style="width:90px"></div>`; };
+  const card = (k, body) => `<div class="card" style="margin:0"><h3><a href="${PROGRAMS[k].url}" target="_blank" rel="noopener">${PROGRAMS[k].name}</a></h3><div class="small muted">${PROGRAMS[k].fee}</div>${body}${appRow(k)}</div>`;
+  const foodTxt = x => [...x.food].join(", ") || "none";
+  let s = card("nwf",
+    req(mark(R.food.size >= 3, A.food.size >= 3), "Food: 3+ kinds", `Plan provides: ${foodTxt(A)}`) +
+    req(water ? "y" : "n", "Water: 1 source", "Birdbath, puddling station, or pond (tick it under Habitat features)") +
+    req(mark(coverN(R) >= 2, coverN(A) >= 2), "Cover: 2 kinds", "Dense shrubs (3+ back-row shrubs), groundcover, brush/rock pile, trees") +
+    req(mark(youngN(R) >= 2, youngN(A) >= 2), "Places to raise young: 2", "Caterpillar host plants, dense shrubs, bee hotel, trees, pond") +
+    req(mark(sustN(R) >= 2, sustN(A) >= 2), "Sustainable practices: 2+", `${Math.round(A.native * 100)}% native plants (NWF's goal is 70%+), plus the practices you tick`));
+  s += card("waystation",
+    req(mark(R.milk >= 10, A.milk >= 10), `Milkweed: 10+ plants (plan has ${A.milk}, ${R.milk} in ground)`, "Native milkweed only. Swamp and butterfly milkweed, never tropical.") +
+    req(mark(R.milkSp >= 2, A.milkSp >= 2), `2+ milkweed species (plan has ${A.milkSp})`) +
+    req(mark(R.spring && R.summer && R.fall, A.spring && A.summer && A.fall), "Nectar plants spring, summer, and fall") +
+    req(bedArea() >= 100 ? "y" : "n", `Area 100+ sq ft recommended (bed ≈ ${Math.round(bedArea())} sq ft)`) +
+    req(midSun >= 6 ? "y" : "p", `6+ hours of sun (mid-bed gets ~${midSun.toFixed(1)} h at the equinox)`) +
+    req(mark(R.shrubs >= 3, A.shrubs >= 3), "Shelter: shrubs nearby") +
+    req(PR.mulch || PR.noPesticides ? "y" : "n", "Management: mulch, no pesticides, thin and fertilize sparingly"));
+  s += card("xerces",
+    req(mark(R.sp >= 10, A.sp >= 10), `Grow pollinator-friendly flowers (${A.sp} species in plan)`) +
+    req(F.bareGround || F.beeHotel || F.brushPile || F.leafLitter ? "y" : "n", "Provide nest sites", "About 70% of native bees nest in bare ground, so leave some sandy patches unmulched.") +
+    req(PR.noPesticides ? "y" : "n", "Avoid pesticides") +
+    req(PR.signPosted ? "y" : "n", "Spread the word", "A sign, a neighbor, a seed swap"));
+  $("#sanctuary").innerHTML = s;
+  $$("[data-app]").forEach(inp => inp.onchange = () => change(() => {
+    let a = S.applications.find(x => x.program === inp.dataset.app);
+    if (!a) { a = { program: inp.dataset.app, status: "not started", date: null, ref: "" }; S.applications.push(a); }
+    a[inp.dataset.f] = inp.value || (inp.dataset.f === "date" ? null : "");
+  }));
+  const checks = (obj, labels, el) => {
+    $(el).innerHTML = Object.entries(labels).map(([k, t]) => `<label><input type="checkbox" data-k="${k}"${obj[k] ? " checked" : ""}> ${t}</label>`).join("");
+    $$("input", $(el)).forEach(c => c.onchange = () => change(() => obj[c.dataset.k] = c.checked));
+  };
+  checks(F, FEATURES, "#featChecks"); checks(PR, PRACTICES, "#pracChecks");
+}
+
+// ─────────────────────────────────────────────── tasks + journal
+function renderTasks() {
+  $("#taskList").innerHTML = D.tasks.map((t, i) => `<li class="${t.done ? "done" : ""}"><label class="row" style="margin:0;align-items:flex-start"><input type="checkbox" data-t="${i}"${t.done ? " checked" : ""}>
+    <span class="grow"><span class="tt">${esc(t.title)}</span>${t.due ? ` <span class="chip">due ${t.due}</span>` : ""}${t.notes ? `<br><span class="small muted">${esc(t.notes)}</span>` : ""}</span></label></li>`).join("");
+  $$("[data-t]").forEach(c => c.onchange = () => change(() => D.tasks[+c.dataset.t].done = c.checked));
+  $("#journal").innerHTML = D.journal.slice().sort((a, b) => b.date.localeCompare(a.date)).map(j => `<div><time>${j.date}</time>${esc(j.note)} ${(j.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join(" ")}</div>`).join("") || `<span class="muted">Nothing yet.</span>`;
+}
+
+// ─────────────────────────────────────────────── settings
+function renderSettings() {
+  const b = D.bed;
+  $("#bedForm").innerHTML = `
+    <label><span>Length</span> <input type="number" data-b="lengthIn" value="${b.lengthIn}" style="width:80px"> in <span class="muted small">(${ft(b.lengthIn)})</span></label>
+    <label><span>Fence</span> <input type="number" data-b="fenceHeightIn" value="${b.fenceHeightIn}" style="width:80px"> in tall,
+      <select data-b="fenceType">${["solid", "chain-link", "picket"].map(t => `<option${b.fenceType === t ? " selected" : ""}>${t}</option>`).join("")}</select> <input data-b="fenceMaterial" value="${esc(b.fenceMaterial || "")}" placeholder="material" style="width:90px"></label>
+    <label><span>Bed faces</span> <input type="number" data-b="fenceFacing" value="${b.fenceFacing}" style="width:70px">° <span class="muted small">(270 = west)</span>
+      · north is on the <select data-b="northAt"><option${b.northAt === "left" ? " selected" : ""}>left</option><option${b.northAt === "right" ? " selected" : ""}>right</option></select> from the yard</label>
+    <label><span>Latitude</span> <input type="number" step="0.1" data-b="latitude" value="${b.latitude}" style="width:80px"></label>
+    <label><span>Watering</span> <select data-b="irrigation">${["unknown", "none", "hose", "drip", "sprinkler zone"].map(t => `<option${b.irrigation === t ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+    <h4>Depth along the fence</h4>
+    <table class="stations"><thead><tr><th>Feet from ${b.northAt === "left" ? "north" : "south"} end</th><th>Depth (in)</th><th></th></tr></thead><tbody>
+    ${stations().map(st => `<tr><td><input type="number" step="0.5" data-st="${D.bed.stations.indexOf(st)}" data-k="x" value="${st.x / 12}"></td><td><input type="number" data-st="${D.bed.stations.indexOf(st)}" data-k="d" value="${st.d}"></td><td><button data-strm="${D.bed.stations.indexOf(st)}">✕</button></td></tr>`).join("")}
+    </tbody></table><button id="addStation" style="margin-top:6px">Add measurement</button>`;
+  $$("[data-b]").forEach(inp => inp.onchange = () => change(() => { const k = inp.dataset.b; b[k] = inp.type === "number" ? +inp.value : inp.value; sunCache.clear(); }));
+  $$("[data-st]").forEach(inp => inp.onchange = () => change(() => { const s = b.stations[+inp.dataset.st]; s[inp.dataset.k] = inp.dataset.k === "x" ? Math.round(+inp.value * 12) : +inp.value; }));
+  $$("[data-strm]").forEach(btn => btn.onclick = () => { if (b.stations.length > 2) change(() => b.stations.splice(+btn.dataset.strm, 1)); });
+  $("#addStation").onclick = () => change(() => b.stations.push({ x: Math.round(b.lengthIn / 2), d: 60 }));
+  const soil = b.soil;
+  $("#soilForm").innerHTML = `<p class="small">${esc(soil.history)}</p>
+    <label><span>Test date</span> <input type="date" data-soil="testDate" value="${soil.testDate || ""}"></label>
+    <label><span>Results</span><textarea data-soil="results" placeholder="pH, P, K, Ca, Mg… from the UF/IFAS lab report" style="min-height:90px">${esc(soil.results || "")}</textarea></label>
+    <p class="hint">Use the UF/IFAS Extension Soil Testing Lab "Landscape and Vegetable Garden" test (form SL136, about $10). Old manure ground often tests high in phosphorus; if it does, skip fertilizer entirely. Most of these natives want lean soil.</p>`;
+  $$("[data-soil]").forEach(inp => inp.onchange = () => change(() => soil[inp.dataset.soil] = inp.value || null));
+}
+
+// ─────────────────────────────────────────────── starter layout
+function suggestLayout() {
+  const L = D.bed.lengthIn, out = [];
+  const mk = (id, x, y) => ({ id: newId(), plantId: id, x: Math.round(x), y: Math.round(y), status: "planned", planted: null, source: "", cost: null, notes: "", log: [] });
+  const fits = (pl, x, y, fac) => out.every(o => { const po = P(o.plantId); if (po.tier === "vine" || pl.tier === "vine") return true; return Math.hypot(o.x - x, o.y - y) >= (po.spreadIn + pl.spreadIn) / 2 * fac; });
+  // Fence vines, then a yellow senna every other slot along the fence, then
+  // drifts of 3 (odd numbers read as natural) stepping down to the yard.
+  [[.07, "coral-honeysuckle"], [.23, "saltmarsh-morning-glory"], [.38, "maypop"], [.52, "coral-honeysuckle"],
+   [.66, "saltmarsh-morning-glory"], [.8, "maypop"], [.94, "coral-honeysuckle"]]
+    .forEach(([f, id]) => P(id) && out.push(mk(id, f * L, 4)));
+  const bands = [
+    { list: ["privet-senna", "scarlet-rosemallow", "privet-senna", "firebush", "maryland-senna", "garberia", "privet-senna", "beautyberry", "maryland-senna", "swamp-sunflower"], drift: 1, fac: 1.05, ys: () => [22] },
+    { list: ["liatris", "swamp-milkweed", "dotted-horsemint", "whorled-milkweed", "tropical-sage", "sweet-goldenrod", "spiderwort"], drift: 3, fac: .85, ys: x => { const d = depthAt(x); return [d * .62, d * .72, d * .52]; } },
+    { list: ["butterfly-milkweed", "blanketflower", "butterfly-milkweed-yellow", "leavenworth-tickseed", "pinewoods-milkweed", "pink-muhly", "butterfly-milkweed", "lyreleaf-sage", "black-eyed-susan", "mistflower"], drift: 3, fac: .85, ys: x => { const d = depthAt(x); return [d - 9, d - 13, d - 6]; } },
+  ];
+  for (const band of bands) {
+    const list = band.list.filter(P); if (!list.length) continue;
+    let si = 0, n = 0;
+    for (let x = 6; x <= L - 6; x += 4) {
+      const pl = P(list[si % list.length]), r = pl.spreadIn / 2;
+      if (x < r * .7 || x > L - r * .7) continue;
+      for (const y of band.ys(x)) {
+        if (fits(pl, x, y, band.fac)) { out.push(mk(pl.id, x, y)); if (++n >= band.drift) { n = 0; si++; } break; }
+      }
+    }
+  }
+  return out;
+}
+
+// ─────────────────────────────────────────────── banner, tabs, header
+function renderBanner() {
+  const el = $("#banner");
+  if (ui.conflict) {
+    el.innerHTML = `<span>⚠ <b>data.js</b> changed (now ${esc(GARDEN_DATA.lastUpdated)}) since this browser's copy (based on ${esc(ui.basedOn)}).</span>
+      <button id="useFile">Load data.js</button><button id="keepMine">Keep my browser copy</button>`;
+    $("#useFile").onclick = () => { D = clone(GARDEN_DATA); ui.basedOn = GARDEN_DATA.lastUpdated; ui.conflict = false; ui.dirty = false; save(); render(); };
+    $("#keepMine").onclick = () => { ui.basedOn = GARDEN_DATA.lastUpdated; ui.conflict = false; save(); render(); };
+  } else if (ui.dirty) {
+    el.innerHTML = `<span>✏ You have edits saved only in this browser.</span><button class="primary" id="bannerExport">Export data.js</button><span class="small muted">then replace the repo file and commit</span>`;
+    $("#bannerExport").onclick = exportData;
+  } else el.innerHTML = "";
+  if (ui.noStorage) el.insertAdjacentHTML("afterbegin", `<span>⚠ This browser view can't save. Edits last until you close the page; use <b>Export data.js</b> to keep them.</span>`);
+}
+function renderHeader() {
+  const live = D.placements.filter(p => LIVE(p.status) && P(p.plantId));
+  const sp = new Set(live.map(p => p.plantId));
+  const nat = [...sp].filter(id => P(id).native).length;
+  $("#sub").textContent = `Zone ${D.zone} · ${ft(D.bed.lengthIn)} along the back fence · ${live.length} plants · ${sp.size} species · ${sp.size ? Math.round(nat / sp.size * 100) : 0}% native`;
+  $("#month").value = ui.month;
+  const blooming = new Set(live.filter(p => P(p.plantId).bloom.includes(ui.month)).map(p => p.plantId)).size;
+  $("#monthLabel").textContent = `${MONTHS_LONG[ui.month - 1]} · ${blooming} in bloom`;
+  $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === ui.tab));
+  $$(".tab").forEach(t => t.classList.toggle("on", t.id === "tab-" + ui.tab));
+}
+function setTab(t) { ui.tab = t; history.replaceState(null, "", "#" + t); render(); window.scrollTo(0, 0); }
+function render() {
+  renderHeader(); renderBanner();
+  ({
+    design: () => { renderPalette(); renderPlan(); renderElev(); renderWarnings(); renderDetail(); },
+    bloom: renderBloom, sun: renderSun, tracker: renderTracker, plants: renderPlants,
+    sanctuary: renderSanctuary, tasks: renderTasks, settings: renderSettings,
+  }[ui.tab] || (() => setTab("design")))();
+}
+
+// ─────────────────────────────────────────────── import / export
+function exportData() {
+  D.lastUpdated = todayStr();
+  const blob = new Blob([GardenFormat.toDataJs(D)], { type: "text/javascript" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "data.js"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  ui.basedOn = D.lastUpdated; ui.dirty = false; save(); render();
+}
+function importData(file) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const txt = String(rd.result);
+      // Only import files you exported yourself: a .js file is run to read it.
+      const data = txt.trim().startsWith("{") ? JSON.parse(txt) : new Function(txt + "\n;return GARDEN_DATA;")();
+      if (!data || !Array.isArray(data.plants) || !data.bed) throw new Error("not a garden data file");
+      D = data; ui.basedOn = GARDEN_DATA.lastUpdated; ui.dirty = true; ui.selected = null; sunCache.clear(); save(); render();
+    } catch (e) { alert("Couldn't import: " + e.message); }
+  };
+  rd.readAsText(file);
+}
+
+// ─────────────────────────────────────────────── wiring
+function migrate() {
+  D.sanctuary = D.sanctuary || { features: {}, practices: {}, applications: [] };
+  D.sanctuary.features = D.sanctuary.features || {}; D.sanctuary.practices = D.sanctuary.practices || {}; D.sanctuary.applications = D.sanctuary.applications || [];
+  D.tasks = D.tasks || []; D.journal = D.journal || []; D.avoid = D.avoid || []; D.placements = D.placements || [];
+}
+function init() {
+  D = loadState(); migrate();
+  if (!D.placements.length) { D.placements = suggestLayout(); ui.dirty = true; save(); }
+  $("#month").oninput = e => { ui.month = +e.target.value; render(); };
+  let timer = null;
+  $("#playBtn").onclick = () => {
+    if (timer) { clearInterval(timer); timer = null; $("#playBtn").textContent = "▶"; return; }
+    $("#playBtn").textContent = "❚❚";
+    timer = setInterval(() => { ui.month = ui.month % 12 + 1; render(); }, 900);
+  };
+  $$("#tabs button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
+  $$("[data-view]").forEach(b => b.onclick = () => { ui.view = b.dataset.view; render(); });
+  $("#palSearch").oninput = renderPalette;
+  $("#showRemoved").onchange = e => { ui.showRemoved = e.target.checked; render(); };
+  $("#bloomAll").onchange = renderBloom;
+  $("#trkFilter").onchange = renderTracker;
+  $("#sancPlanned").onchange = renderSanctuary;
+  $("#catTier").innerHTML = `<option value="">All tiers</option>` + Object.entries(TIERS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+  $("#catTier").onchange = renderPlants;
+  $("#sunDate").onchange = e => { ui.sunDate = e.target.value || todayStr(); render(); };
+  $("#sunTime").oninput = e => { ui.sunTime = +e.target.value; renderSun(); };
+  $$("[data-sund]").forEach(b => b.onclick = () => { ui.sunDate = ui.sunDate.slice(0, 4) + "-" + b.dataset.sund; render(); });
+  $("#exportBtn").onclick = exportData;
+  $("#importFile").onchange = e => e.target.files[0] && importData(e.target.files[0]);
+  $("#suggestBtn").onclick = () => { if (confirm("Replace every *planned* plant with a suggested starter layout? Plants already in the ground stay.")) change(() => { const keep = D.placements.filter(p => p.status !== "planned"); D.placements = keep.concat(suggestLayout()); ui.selected = null; }); };
+  $("#resetBtn").onclick = () => { if (confirm("Throw away this browser's edits and reload data.js?")) { store.removeItem(LS_KEY); location.reload(); } };
+  // add-plant form
+  const ap = $("#addPlant");
+  ap.tier.innerHTML = Object.entries(TIERS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+  $("#addBloom").insertAdjacentHTML("beforeend", MONTHS.map((m, i) => `<label class="row small" style="margin:0"><input type="checkbox" name="bm" value="${i + 1}">${m}</label>`).join(""));
+  ap.onsubmit = e => {
+    e.preventDefault();
+    const f = ap, id = f.common.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const pl = { id: P(id) ? id + "-" + Date.now().toString(36).slice(-3) : id, common: f.common.value.trim(), botanical: f.botanical.value.trim(), tier: f.tier.value,
+      heightIn: [+f.hmin.value, +f.hmax.value], spreadIn: +f.spread.value, bloom: $$("input[name=bm]:checked", f).map(c => +c.value),
+      color: f.color.value, colorName: "", light: f.light.value, water: f.water.value, native: f.native.checked, provides: ["nectar"],
+      pollinators: [], hostFor: [], frost: "hardy", notes: f.notes.value.trim(), cautions: "" };
+    const bad = avoidMatch(pl);
+    if (bad) { alert(`${pl.botanical} is on the do-not-plant list:\n\n${bad.why}`); return; }
+    if (!pl.native && !confirm(`${pl.common} isn't marked native. Add it anyway?`)) return;
+    change(() => D.plants.push(pl)); f.reset();
+  };
+  $("#addTask").onsubmit = e => { e.preventDefault(); const f = e.target; change(() => D.tasks.push({ id: newId(), title: f.title.value.trim(), done: false, due: f.due.value || null, notes: "" })); f.reset(); };
+  $("#addJournal").onsubmit = e => { e.preventDefault(); const f = e.target; change(() => D.journal.push({ date: f.date.value || todayStr(), note: f.note.value.trim(), tags: f.tags.value.split(",").map(s => s.trim()).filter(Boolean) })); f.reset(); };
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("input,textarea,select")) return;
+    if (e.key === "Escape") { ui.armed = null; ui.selected = null; render(); }
+    if ((e.key === "Delete" || e.key === "Backspace") && ui.selected) { e.preventDefault(); deleteSelected(); }
+  });
+  window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (t && t !== ui.tab) { ui.tab = t; render(); } });
+  render();
+}
+init();
+</script>
+</body>
+</html>

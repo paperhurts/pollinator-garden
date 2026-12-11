@@ -1,0 +1,6 @@
+# Session/agent scratch
+.remember/
+node_modules/
+
+# Local planning notes that may contain personal details (address, neighbors)
+docs/private/

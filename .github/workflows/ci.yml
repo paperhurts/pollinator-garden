@@ -1,0 +1,20 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Data is valid (no invasives, ids line up, fields the page needs)
+        run: node tools/validate_data.js
+      - name: data.js is in the format the page exports
+        run: node tools/format_data.js --check
+      - name: Page script parses
+        run: node tools/check_page.js
