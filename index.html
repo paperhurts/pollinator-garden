@@ -366,6 +366,7 @@ const TIERS = { vine:"Fence vine", back:"Back row", mid:"Middle", front:"Front",
 const LIGHT = { full:"full sun", "full-part":"sun to part shade", part:"part shade" };
 const FROST = { hardy:"frost-hardy", dieback:"freezes back, resprouts", tender:"frost-tender" };
 const POLL = { bees:"🐝 bees", butterflies:"🦋 butterflies", hummingbirds:"🐦 hummingbirds", moths:"🌙 moths" };
+const PROVIDES = ["nectar", "pollen", "seeds", "berries", "fruit", "foliage", "cover"];
 const STATUS = {
   planned:{label:"Planned", c:"#8a8576"}, planted:{label:"Planted", c:"#3c6638"},
   thriving:{label:"Thriving", c:"#2e8b3e"}, ok:{label:"OK", c:"#7a9a3a"},
@@ -822,7 +823,7 @@ function factsHTML(pl) {
     `<span class="chip">❄ ${FROST[pl.frost] || pl.frost}</span>`,
   ];
   return `<div class="chips">${chips.join("")}</div>${monthBar(pl)}
-    <div class="small">${pl.pollinators.map(x => POLL[x] || x).join(" · ")}</div>
+    <div class="small">${pl.pollinators.map(x => esc(POLL[x] || x)).join(" · ")}</div>
     ${pl.hostFor && pl.hostFor.length ? `<div class="small" style="margin-top:4px">🐛 <b>Host plant for:</b> ${esc(pl.hostFor.join(", "))}</div>` : ""}
     ${pl.nativeNote ? `<p class="note muted">${esc(pl.nativeNote)}</p>` : ""}
     ${pl.notes ? `<p class="note">${esc(pl.notes)}</p>` : ""}
@@ -1187,7 +1188,7 @@ function renderTracker() {
     `<p class="hint">Skip a day after ¼″ or more of rain. Water early, not 10 am–4 pm. Soak the rootball, not the mulch. Schedule follows <a href="https://edis.ifas.ufl.edu/publication/EP391" target="_blank" rel="noopener">UF/IFAS EP391</a> (every 2–4 days in North/Central Florida until roots reach the canopy edge), with extra water the first two weeks for small pots.</p>`
     : `<p class="muted">Nothing in the ground yet. When you plant something, set its status to Planted and the watering schedule starts here.</p>`;
   const recent = pl.flatMap(p => p.log.map(l => ({ ...l, p }))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15);
-  $("#recentLog").innerHTML = recent.length ? recent.map(l => `<div><time>${l.date}</time><b>${esc(P(l.p.plantId).common)}</b> ${l.status ? `<span class="st" style="background:${STATUS[l.status]?.c}">${STATUS[l.status]?.label}</span>` : ""} ${esc(l.note)}</div>`).join("") : `<span class="muted">No log entries yet.</span>`;
+  $("#recentLog").innerHTML = recent.length ? recent.map(l => `<div><time>${esc(l.date)}</time><b>${esc(P(l.p.plantId).common)}</b> ${l.status ? `<span class="st" style="background:${STATUS[l.status]?.c}">${STATUS[l.status]?.label}</span>` : ""} ${esc(l.note)}</div>`).join("") : `<span class="muted">No log entries yet.</span>`;
   const f = $("#trkFilter").value;
   const rows = pl.filter(p => f === "all" ? true : f === "ground" ? INGROUND(p.status) : f === "planned" ? p.status === "planned" : ["struggling", "dead"].includes(p.status)).sort((a, b) => a.x - b.x || a.y - b.y);
   $("#trackTable").innerHTML = `<table><thead><tr><th>Plant</th><th>Where</th><th>Status</th><th>Planted</th><th>Light / water</th><th>Last note</th></tr></thead><tbody>` +
@@ -1255,9 +1256,9 @@ function renderSanctuary() {
   const sustN = (x) => (x.native >= .7) + !!PR.removeInvasives + !!PR.noPesticides + !!PR.noSyntheticFertilizer + !!PR.compost + !!PR.mulch + !!PR.dripIrrigation + !!PR.rainBarrel + !!PR.reduceLawn;
   const eqx = doy(new Date().getFullYear() + "-03-20"), midSun = sunHours(maxDepth() / 2, eqx).hours;   // averaged along the bed
   const appRow = k => { const a = S.applications.find(x => x.program === k) || {}; return `<div class="row" style="margin-top:10px"><select data-app="${k}" data-f="status">${["not started", "ready", "applied", "certified"].map(s => `<option${a.status === s ? " selected" : ""}>${s}</option>`).join("")}</select>
-    <input type="date" data-app="${k}" data-f="date" value="${a.date || ""}"><input data-app="${k}" data-f="ref" value="${esc(a.ref || "")}" placeholder="cert #" style="width:90px"></div>`; };
+    <input type="date" data-app="${k}" data-f="date" value="${esc(a.date || "")}"><input data-app="${k}" data-f="ref" value="${esc(a.ref || "")}" placeholder="cert #" style="width:90px"></div>`; };
   const card = (k, body) => `<div class="card" style="margin:0"><h3><a href="${PROGRAMS[k].url}" target="_blank" rel="noopener">${PROGRAMS[k].name}</a></h3><div class="small muted">${PROGRAMS[k].fee}</div>${body}${appRow(k)}</div>`;
-  const foodTxt = x => [...x.food].join(", ") || "none";
+  const foodTxt = x => esc([...x.food].join(", ")) || "none";
   let s = card("nwf",
     req(mark(R.food.size >= 3, A.food.size >= 3), "Food: 3+ kinds", `Plan provides: ${foodTxt(A)}`) +
     req(waterState, "Water: 1 source", "Birdbath, puddling station, or pond (tick it below, or add a pond on the Yard tab)") +
@@ -1293,9 +1294,9 @@ function renderSanctuary() {
 // ─────────────────────────────────────────────── tasks + journal
 function renderTasks() {
   $("#taskList").innerHTML = D.tasks.map((t, i) => `<li class="${t.done ? "done" : ""}"><label class="row" style="margin:0;align-items:flex-start"><input type="checkbox" data-t="${i}"${t.done ? " checked" : ""}>
-    <span class="grow"><span class="tt">${esc(t.title)}</span>${t.due ? ` <span class="chip">due ${t.due}</span>` : ""}${t.notes ? `<br><span class="small muted">${esc(t.notes)}</span>` : ""}</span></label></li>`).join("");
+    <span class="grow"><span class="tt">${esc(t.title)}</span>${t.due ? ` <span class="chip">due ${esc(t.due)}</span>` : ""}${t.notes ? `<br><span class="small muted">${esc(t.notes)}</span>` : ""}</span></label></li>`).join("");
   $$("[data-t]").forEach(c => c.onchange = () => change(() => D.tasks[+c.dataset.t].done = c.checked));
-  $("#journal").innerHTML = D.journal.slice().sort((a, b) => b.date.localeCompare(a.date)).map(j => `<div><time>${j.date}</time>${esc(j.note)} ${(j.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join(" ")}</div>`).join("") || `<span class="muted">Nothing yet.</span>`;
+  $("#journal").innerHTML = D.journal.slice().sort((a, b) => b.date.localeCompare(a.date)).map(j => `<div><time>${esc(j.date)}</time>${esc(j.note)} ${(j.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join(" ")}</div>`).join("") || `<span class="muted">Nothing yet.</span>`;
 }
 
 // ─────────────────────────────────────────────── settings
@@ -1332,7 +1333,7 @@ function renderSettings() {
   $$("[data-path], [data-cross], [data-crossw]").forEach(inp => inp.onchange = setPaths);
   const soil = b.soil;
   $("#soilForm").innerHTML = `<p class="small">${esc(soil.history)}</p>
-    <label><span>Test date</span> <input type="date" data-soil="testDate" value="${soil.testDate || ""}"></label>
+    <label><span>Test date</span> <input type="date" data-soil="testDate" value="${esc(soil.testDate || "")}"></label>
     <label><span>Results</span><textarea data-soil="results" placeholder="pH, P, K, Ca, Mg… from the UF/IFAS lab report" style="min-height:90px">${esc(soil.results || "")}</textarea></label>
     <p class="hint">Use the UF/IFAS Extension Soil Testing Lab "Landscape and Vegetable Garden" test (form SL136, about $10). Old manure ground often tests high in phosphorus; if it does, skip fertilizer entirely. Most of these natives want lean soil.</p>`;
   $$("[data-soil]").forEach(inp => inp.onchange = () => change(() => soil[inp.dataset.soil] = inp.value || null));
@@ -1443,6 +1444,7 @@ function sanitize(d) {
   const id = (v, fb) => ID.test(String(v ?? "")) ? String(v) : String(v ?? fb).replace(/[^\w-]/g, "_").slice(0, 64) || fb;
   const num = (v, fb = 0) => Number.isFinite(+v) && v !== null && v !== "" ? +v : fb;
   const one = (v, ok, fb) => ok.includes(v) ? v : fb;
+  const date = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null;
   const str = v => v == null ? "" : String(v);
   const b = d.bed;
   for (const k of ["lengthIn", "fenceHeightIn", "fenceFacing", "latitude"]) b[k] = num(b[k], { lengthIn: 672, fenceHeightIn: 72, fenceFacing: 270, latitude: 29.6 }[k]);
@@ -1457,12 +1459,16 @@ function sanitize(d) {
     heightIn: [num(p.heightIn?.[0], 12), num(p.heightIn?.[1], 24)], spreadIn: num(p.spreadIn, 18) || 18,
     bloom: (p.bloom || []).map(m => num(m)).filter(m => m >= 1 && m <= 12),
     color: HEX.test(p.color) ? p.color : "#888888", native: !!p.native,
-    pollinators: (p.pollinators || []).map(str), provides: (p.provides || []).map(str), hostFor: (p.hostFor || []).map(str) }));
+    pollinators: (p.pollinators || []).filter(x => x in POLL), provides: (p.provides || []).filter(x => PROVIDES.includes(x)), hostFor: (p.hostFor || []).map(str) }));
   d.placements = (d.placements || []).map((p, i) => ({ ...p,
     id: id(p.id, "p" + i), plantId: id(p.plantId, ""), x: num(p.x), y: num(p.y),
     status: one(p.status, Object.keys(STATUS), "planned"), cost: p.cost == null || p.cost === "" ? null : num(p.cost, null),
     planted: /^\d{4}-\d{2}-\d{2}$/.test(p.planted || "") ? p.planted : null,
     log: (p.log || []).map(l => ({ date: /^\d{4}-\d{2}-\d{2}$/.test(l.date || "") ? l.date : "", status: STATUS[l.status] ? l.status : null, note: str(l.note) })) }));
+  d.tasks = (d.tasks || []).map((t, i) => ({ ...t, id: id(t.id, "t" + i), title: str(t.title), notes: str(t.notes), done: !!t.done, due: date(t.due) }));
+  d.journal = (d.journal || []).map(j => ({ date: date(j.date) || "", note: str(j.note), tags: (j.tags || []).map(str) }));
+  if (b.soil) b.soil.testDate = date(b.soil.testDate);
+  if (d.sanctuary) d.sanctuary.applications = (d.sanctuary.applications || []).map(a => ({ ...a, program: one(a.program, Object.keys(PROGRAMS), "nwf"), status: str(a.status), date: date(a.date), ref: str(a.ref) }));
   const y = d.yard;
   for (const k of ["widthIn", "depthIn", "bedStartIn"]) y[k] = num(y[k], { widthIn: b.lengthIn, depthIn: 600, bedStartIn: 0 }[k]);
   y.objects = (y.objects || []).map((o, i) => {
