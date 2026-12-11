@@ -2,12 +2,16 @@
 
 A designer and tracker for a native pollinator bed: a 56 ft strip along a
 west-facing back fence in North-central Florida (zone 9a), on the old rabbit
-hutch ground. Plan it, plant it, then track what thrives, what struggles, and
-what to water. It's built the same way as filament-tracker: one HTML page, one
-data file, no build step.
+hutch ground, 6–10 ft deep. Plan it, plant it, then track what thrives, what
+struggles, and what to water. It's built the same way as filament-tracker: one
+HTML page, one data file, no build step.
+
+**Live:** <https://paperhurts.dev/pollinator-garden/>
 
 ## Use it
 
+- **Online:** <https://paperhurts.dev/pollinator-garden/>. Each browser keeps
+  its own edits until you export.
 - **Double-click `index.html`.** That's it.
 - Or serve it (for the Claude browser pane, or a phone on the network):
   `node tools/serve.mjs` → <http://127.0.0.1:5200/>. Set `HOST=0.0.0.0` to let
@@ -40,7 +44,9 @@ you committed from another machine), the page asks which one to keep.
 `GARDEN_DATA` is the single source of truth. Units are inches; months are
 1–12.
 
-- **`bed`**: `lengthIn`; `stations` (`[{x, d}]`, the bed depth `d` at
+- **`bed`**: `lengthIn`; `paths` (`fenceIn`, the width of a stepping-stone
+  path along the fence, and `crossings [{x, w}]` running from it to the yard;
+  the layout keeps plants off them); `stations` (`[{x, d}]`, the bed depth `d` at
   distance `x` along the fence, smoothly interpolated); `fenceHeightIn`,
   `fenceType` (`solid` | `chain-link` | `picket`; chain-link casts no shade
   in the model), `fenceMaterial`; `fenceFacing` (compass bearing the bed
@@ -76,6 +82,10 @@ you committed from another machine), the page asks which one to keep.
 | `node tools/format_data.js --check` | `data.js` not in the exact format the page exports (run without `--check` to fix it). Keeps diffs to one line per plant. |
 | `node tools/check_page.js` | A syntax error in the page script (which would blank the page). |
 
+`node tools/suggest_layout.js` re-runs the page's starter-layout generator and
+writes it into `data.js`. It replaces every *planned* plant and keeps anything
+already in the ground. Use `--dry` to preview the counts.
+
 CI runs all three on every push and PR.
 
 ## Choices worth knowing
@@ -89,9 +99,13 @@ CI runs all three on every push and PR.
   invasive list. Privet senna is at its cold edge here, so expect freeze
   dieback in a hard winter; Maryland senna is the hardier backup.
 - **Milkweed, lots of it.** Five native species (butterfly milkweed in orange
-  and yellow, swamp, whorled, pinewoods), and the starter plan has 19
+  and yellow, swamp, whorled, pinewoods), and the starter plan has 28
   plants. That's enough for a Monarch Waystation (10+ plants, 2+
   species). Never tropical milkweed.
+- **Deep bed, so paths.** You can reach about 2½–3 ft into a bed. A 1½ ft
+  stepping-stone path runs along the fence (for the vines, the back row, and
+  fence repairs), with crossings every ~19 ft, so every plant is within reach.
+  Change or remove them in Settings.
 - **West-facing.** The fence shades the bed in the morning, then it bakes all
   afternoon. Tall plants at the back can't shade the short ones, because the
   hot sun comes from the yard side.

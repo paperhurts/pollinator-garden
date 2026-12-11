@@ -470,6 +470,37 @@ function plantSvg(p, month) {
   if (r >= 8) s += `<text y="${r > 10 ? 4 : 2}" font-size="${r > 14 ? 7 : 5.5}" text-anchor="middle" fill="#1f2a1c" font-weight="600" pointer-events="none">${esc(abbr(pl))}</text>`;
   return s + "</g>";
 }
+// ─────────────────────────────────────────────── access paths
+// A deep bed needs paths: you can only reach ~2½–3 ft in from an edge. One runs
+// along the fence (reach the vines and back row, keep shrubs off the boards);
+// crossings run from the fence path to the yard.
+function paths() {
+  const p = D.bed.paths || {};
+  return { fenceIn: +p.fenceIn || 0, crossings: (p.crossings || []).map(c => ({ x: +c.x, w: +c.w || 20 })) };
+}
+// Which path a plant at (x, y) with radius r is on. `slack` is how much of the canopy counts (0 = center only).
+function onPath(x, y, r = 0, slack = 0) {
+  const pa = paths();
+  if (pa.fenceIn && y - r * slack < pa.fenceIn) return "the path along the fence";
+  for (const c of pa.crossings) if (Math.abs(x - c.x) < c.w / 2 + r * slack) return `the crossing path at ${ft(c.x)}`;
+  return null;
+}
+function pathsSvg(x0, x1, uid) {
+  const pa = paths(); if (!pa.fenceIn && !pa.crossings.length) return "";
+  const stone = (cx, cy, rx, ry) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#b3ada2" stroke="#948d82" stroke-width=".5"/>`;
+  let s = `<g clip-path="url(#${uid}clip)">`;
+  if (pa.fenceIn) {
+    s += `<rect x="${x0}" y="0" width="${x1 - x0}" height="${pa.fenceIn}" fill="#d6c8a8"/>`;
+    for (let x = Math.ceil((x0 - 11) / 22) * 22 + 11; x < x1 + 8; x += 22) s += stone(x, pa.fenceIn / 2, 8, Math.max(2, Math.min(7, pa.fenceIn / 2 - 1.5)));
+  }
+  for (const c of pa.crossings) {
+    if (c.x + c.w < x0 || c.x - c.w > x1) continue;
+    s += `<rect x="${c.x - c.w / 2}" y="0" width="${c.w}" height="${depthAt(c.x) + 2}" fill="#d6c8a8"/>`;
+    for (let y = pa.fenceIn + 11; y < depthAt(c.x) - 4; y += 22) s += stone(c.x, y, Math.max(2, Math.min(8, c.w / 2 - 1.5)), 7);
+  }
+  return s + `</g>`;
+}
+
 function planInner(x0, x1, opts = {}) {
   const L = D.bed.lengthIn, md = maxDepth(), uid = opts.uid || "p";
   const path = bedPath(x0, x1);
@@ -477,6 +508,7 @@ function planInner(x0, x1, opts = {}) {
   s += `<rect x="${x0}" y="-7" width="${x1 - x0}" height="7" fill="var(--wood)"/>`;
   for (let x = Math.ceil(x0 / 96) * 96; x <= x1; x += 96) s += `<rect x="${x - 2}" y="-9" width="4" height="9" fill="#7d5a3a"/>`;
   s += `<path d="${path}" fill="var(--soil)"/>`;
+  s += pathsSvg(x0, x1, uid);
   s += `<g clip-path="url(#${uid}clip)" stroke="#c4ab80" stroke-width=".5">`;
   for (let x = Math.ceil(x0 / 12) * 12; x <= x1; x += 12) s += `<line x1="${x}" y1="0" x2="${x}" y2="${md}" ${x % 48 ? 'stroke-dasharray="1 2"' : ""}/>`;
   for (let y = 12; y < md; y += 12) s += `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke-dasharray="1 2"/>`;
@@ -631,13 +663,18 @@ function computeWarnings() {
       (thirsty[wet.id] = thirsty[wet.id] || new Set()).add(P(dry.plantId).common);
     }
   }
+  const bySpecies = {};   // one line per thirsty species, not per plant
   for (const [id, drys] of Object.entries(thirsty)) {
-    const p = live.find(q => q.id === id);
-    W.push({ lvl: "info", ids: [id], text: `${P(p.plantId).common} at ${ft(p.x)} is thirsty, but its neighbors (${[...drys].join(", ")}) like it dry. In sand, hand-water it alone or move it next to other thirsty plants.` });
+    const p = live.find(q => q.id === id), g = bySpecies[p.plantId] = bySpecies[p.plantId] || { ids: [], at: [], drys: new Set() };
+    g.ids.push(id); g.at.push(p.x); drys.forEach(d => g.drys.add(d));
   }
+  for (const [pid, g] of Object.entries(bySpecies))
+    W.push({ lvl: "info", ids: g.ids, text: `${P(pid).common} is thirsty, but ${g.ids.length > 1 ? `${g.ids.length} of them sit` : "it sits"} among dry-lovers (${[...g.drys].slice(0, 4).join(", ")}${g.drys.size > 4 ? "…" : ""}) at ${g.at.sort((a, b) => a - b).map(x => Math.round(x / 12)).join(", ")} ft. In sand, hand-water them or group them by the hose.` });
   for (const p of live) {
     const pl = P(p.plantId);
     if (p.y > depthAt(p.x) + 2) W.push({ lvl: "warn", ids: [p.id], text: `${pl.common} at ${ft(p.x)} is outside the bed.` });
+    const path = pl.tier !== "vine" && onPath(p.x, p.y);
+    if (path) W.push({ lvl: "warn", ids: [p.id], text: `${pl.common} at ${ft(p.x)} is planted on ${path}.` });
     if (pl.tier === "vine" && p.y > 18) W.push({ lvl: "info", ids: [p.id], text: `${pl.common} is ${ft(p.y)} from the fence; vines need to be against it to climb.` });
     const need = { full: 6, "full-part": 4, part: 0 }[pl.light];
     const sh = sunHours(p.y, eqx).hours;
@@ -958,6 +995,11 @@ function renderSettings() {
       · north is on the <select data-b="northAt"><option${b.northAt === "left" ? " selected" : ""}>left</option><option${b.northAt === "right" ? " selected" : ""}>right</option></select> from the yard</label>
     <label><span>Latitude</span> <input type="number" step="0.1" data-b="latitude" value="${b.latitude}" style="width:80px"></label>
     <label><span>Watering</span> <select data-b="irrigation">${["unknown", "none", "hose", "drip", "sprinkler zone"].map(t => `<option${b.irrigation === t ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+    <h4>Paths</h4>
+    <label><span>Along fence</span> <input type="number" min="0" data-path="fenceIn" value="${paths().fenceIn}" style="width:70px"> in wide <span class="muted small">(0 = none)</span></label>
+    <label><span>Crossings</span> at <input data-cross value="${paths().crossings.map(c => c.x / 12).join(", ")}" placeholder="18.5, 37" style="width:110px"> ft,
+      <input type="number" min="6" data-crossw value="${paths().crossings[0]?.w || 20}" style="width:60px"> in wide</label>
+    <p class="hint">You can reach about 2½–3 ft into a bed. Anything deeper than ~6 ft needs a way in.</p>
     <h4>Depth along the fence</h4>
     <table class="stations"><thead><tr><th>Feet from ${b.northAt === "left" ? "north" : "south"} end</th><th>Depth (in)</th><th></th></tr></thead><tbody>
     ${stations().map(st => `<tr><td><input type="number" step="0.5" data-st="${D.bed.stations.indexOf(st)}" data-k="x" value="${st.x / 12}"></td><td><input type="number" data-st="${D.bed.stations.indexOf(st)}" data-k="d" value="${st.d}"></td><td><button data-strm="${D.bed.stations.indexOf(st)}">✕</button></td></tr>`).join("")}
@@ -966,6 +1008,14 @@ function renderSettings() {
   $$("[data-st]").forEach(inp => inp.onchange = () => change(() => { const s = b.stations[+inp.dataset.st]; s[inp.dataset.k] = inp.dataset.k === "x" ? Math.round(+inp.value * 12) : +inp.value; }));
   $$("[data-strm]").forEach(btn => btn.onclick = () => { if (b.stations.length > 2) change(() => b.stations.splice(+btn.dataset.strm, 1)); });
   $("#addStation").onclick = () => change(() => b.stations.push({ x: Math.round(b.lengthIn / 2), d: 60 }));
+  const setPaths = () => change(() => {
+    const w = +$("[data-crossw]").value || 20;
+    b.paths = {
+      fenceIn: Math.max(0, +$("[data-path=fenceIn]").value || 0),
+      crossings: $("[data-cross]").value.split(/[,\s]+/).map(Number).filter(v => v > 0 && v * 12 < b.lengthIn).map(v => ({ x: Math.round(v * 12), w })),
+    };
+  });
+  $$("[data-path], [data-cross], [data-crossw]").forEach(inp => inp.onchange = setPaths);
   const soil = b.soil;
   $("#soilForm").innerHTML = `<p class="small">${esc(soil.history)}</p>
     <label><span>Test date</span> <input type="date" data-soil="testDate" value="${soil.testDate || ""}"></label>
@@ -976,18 +1026,28 @@ function renderSettings() {
 
 // ─────────────────────────────────────────────── starter layout
 function suggestLayout() {
-  const L = D.bed.lengthIn, out = [];
+  const L = D.bed.lengthIn, out = [], f0 = paths().fenceIn;
   const mk = (id, x, y) => ({ id: newId(), plantId: id, x: Math.round(x), y: Math.round(y), status: "planned", planted: null, source: "", cost: null, notes: "", log: [] });
-  const fits = (pl, x, y, fac) => out.every(o => { const po = P(o.plantId); if (po.tier === "vine" || pl.tier === "vine") return true; return Math.hypot(o.x - x, o.y - y) >= (po.spreadIn + pl.spreadIn) / 2 * fac; });
-  // Fence vines, then a yellow senna every other slot along the fence, then
-  // drifts of 3 (odd numbers read as natural) stepping down to the yard.
+  const fits = (pl, x, y, fac) => {
+    const r = pl.spreadIn / 2;
+    if (pl.tier !== "vine" && (onPath(x, y, r, .6) || y + r * .3 > depthAt(x))) return false;
+    return out.every(o => { const po = P(o.plantId); if (po.tier === "vine" || pl.tier === "vine") return true; return Math.hypot(o.x - x, o.y - y) >= (po.spreadIn + r * 2) / 2 * fac; });
+  };
+  // Fence vines; a yellow senna every other slot along the fence, with shrubs
+  // and tall perennials between; then drifts of 3 (odd numbers read as
+  // natural) filling whatever depth is left, stepping down to the yard.
   [[.07, "coral-honeysuckle"], [.23, "saltmarsh-morning-glory"], [.38, "maypop"], [.52, "coral-honeysuckle"],
    [.66, "saltmarsh-morning-glory"], [.8, "maypop"], [.94, "coral-honeysuckle"]]
     .forEach(([f, id]) => P(id) && out.push(mk(id, f * L, 4)));
+  const midYs = x => { const d = depthAt(x), ys = []; for (let y = d - 24; y >= f0 + 46; y -= 6) ys.push(y); return ys; };
   const bands = [
-    { list: ["privet-senna", "scarlet-rosemallow", "privet-senna", "firebush", "maryland-senna", "garberia", "privet-senna", "beautyberry", "maryland-senna", "swamp-sunflower"], drift: 1, fac: 1.05, ys: () => [22] },
-    { list: ["liatris", "swamp-milkweed", "dotted-horsemint", "whorled-milkweed", "tropical-sage", "sweet-goldenrod", "spiderwort"], drift: 3, fac: .85, ys: x => { const d = depthAt(x); return [d * .62, d * .72, d * .52]; } },
-    { list: ["butterfly-milkweed", "blanketflower", "butterfly-milkweed-yellow", "leavenworth-tickseed", "pinewoods-milkweed", "pink-muhly", "butterfly-milkweed", "lyreleaf-sage", "black-eyed-susan", "mistflower"], drift: 3, fac: .85, ys: x => { const d = depthAt(x); return [d - 9, d - 13, d - 6]; } },
+    { list: ["privet-senna", "scarlet-rosemallow", "privet-senna", "firebush", "maryland-senna", "swamp-sunflower",
+             "privet-senna", "beautyberry", "maryland-senna", "garberia", "privet-senna", "scarlet-rosemallow"],
+      drift: 1, fac: 1.0, ys: () => [f0 + 24, f0 + 20] },
+    { list: ["liatris", "swamp-milkweed", "dotted-horsemint", "whorled-milkweed", "tropical-sage", "sweet-goldenrod", "spiderwort", "mistflower"],
+      drift: 3, fac: .85, ys: midYs },
+    { list: ["butterfly-milkweed", "blanketflower", "butterfly-milkweed-yellow", "leavenworth-tickseed", "pinewoods-milkweed", "pink-muhly", "lyreleaf-sage", "black-eyed-susan"],
+      drift: 3, fac: .85, ys: x => { const d = depthAt(x); return [d - 9, d - 13, d - 6]; } },
   ];
   for (const band of bands) {
     const list = band.list.filter(P); if (!list.length) continue;

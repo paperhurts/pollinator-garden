@@ -27,6 +27,14 @@ else b.stations.forEach((s, i) => {
   if (!(s.d > 0)) err(`bed.stations[${i}].d must be > 0`);
 });
 
+if (b.paths) {
+  if (!(b.paths.fenceIn >= 0)) err("bed.paths.fenceIn must be >= 0");
+  (b.paths.crossings || []).forEach((c, i) => {
+    if (!(c.x > 0 && c.x < b.lengthIn)) err(`bed.paths.crossings[${i}].x outside the bed`);
+    if (!(c.w > 0)) err(`bed.paths.crossings[${i}].w must be > 0`);
+  });
+}
+
 // avoid list: match on genus + species
 const avoidKeys = (D.avoid || []).map(a => a.botanical.toLowerCase().split(/[\s/(),]+/).filter(w => w.length > 3).slice(0, 2));
 const isAvoided = bot => avoidKeys.find(k => k.every(w => bot.toLowerCase().includes(w)));
