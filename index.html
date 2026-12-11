@@ -631,7 +631,7 @@ function planInner(x0, x1, opts = {}) {
   const md2 = maxDepth();
   for (let x = Math.ceil(x0 / 48) * 48; x <= x1; x += 48)
     s += `<text x="${x}" y="${md2 + 9}" font-size="6" text-anchor="middle" fill="#7b725f">${x / 12}′</text>`;
-  if (x0 === 0) s += `<text x="-8" y="${md2 / 2}" font-size="8" fill="#5c5446" font-weight="700" text-anchor="middle">${D.bed.northAt === "left" ? "N" : "S"}</text>`;
+  if (x0 === 0) s += `<text x="-19" y="${md2 / 2}" font-size="8" fill="#5c5446" font-weight="700" text-anchor="middle">${D.bed.northAt === "left" ? "N" : "S"}</text>`;
   if (x1 === L) s += `<text x="${L + 8}" y="${md2 / 2}" font-size="8" fill="#5c5446" font-weight="700" text-anchor="middle">${D.bed.northAt === "left" ? "S" : "N"}</text>`;
   // The bed faces the yard: the fence side is behind it, the yard side (where the afternoon sun comes from) in front.
   const yardDir = compass(D.bed.fenceFacing), fenceDir = compass(D.bed.fenceFacing + 180), mid = (x0 + x1) / 2;
@@ -642,6 +642,9 @@ function planInner(x0, x1, opts = {}) {
   const isVine = p => P(p.plantId).tier === "vine";
   list.sort((a, b) => (a.id === ui.selected) - (b.id === ui.selected) || isVine(a) - isVine(b) || P(b.plantId).spreadIn - P(a.plantId).spreadIn);
   s += list.map(p => plantSvg(p, opts.month ?? ui.month)).join("");
+  // depth scale down the left edge (feet out from the fence), drawn over the plants so canopies spilling past the bed's end can't hide it
+  for (let y = 24; y <= maxDepth(); y += 24)
+    s += `<line x1="${x0 - 2}" x2="${x0}" y1="${y}" y2="${y}" stroke="#7b725f" stroke-width=".5" pointer-events="none"/><text x="${x0 - 3}" y="${y + 1.8}" font-size="5" text-anchor="end" fill="#5c5446" stroke="#eef3e4" stroke-width="1.6" style="paint-order:stroke" pointer-events="none">${y / 12}′</text>`;
   // shade goes over the plants so it reads at a glance
   if (opts.shadeAt) {
     // light grid at one moment: fence, trees and buildings together; runs of equal shade merge into one rect
@@ -663,7 +666,7 @@ function planRanges() {
   const L = D.bed.lengthIn;
   return ui.view === "split" ? [[0, Math.round(L / 2)], [Math.round(L / 2), L]] : [[0, L]];
 }
-function viewBoxFor(x0, x1) { const md = maxDepth(); return `${x0 - 16} -16 ${x1 - x0 + 32} ${md + 36}`; }
+function viewBoxFor(x0, x1) { const md = maxDepth(); return `${x0 - 26} -16 ${x1 - x0 + 42} ${md + 36}`; }   // extra room on the left for the depth scale
 
 let planSvgs = [], drag = null;
 function buildPlan() {
