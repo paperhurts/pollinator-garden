@@ -819,7 +819,14 @@ const GARDEN_DATA = {
       title: "Stake out the bed edge (6–10 ft deep) and measure the fence height",
       done: false,
       due: null,
-      notes: "Depths are a placeholder bow (7 ft at the ends, 10 ft in the middle). Enter real ones in Settings → Bed. Also check whether the big trees at the back corners overhang the bed ends: the sun model only knows about the fence."
+      notes: "Depths are a placeholder bow (7 ft at the ends, 10 ft in the middle). Enter real ones in Settings → Bed. On the Yard tab, drag the neighbor trees to where they are and set their height and shade density; the sun numbers everywhere use them."
+    },
+    {
+      id: "measure-lot",
+      title: "Measure the lot: back fence length, fence to house, where the bed starts",
+      done: false,
+      due: null,
+      notes: "The yard map's sizes are estimates from the satellite view. Fix them on the Yard tab (click empty space)."
     },
     {
       id: "id-milkweed",
@@ -869,6 +876,104 @@ const GARDEN_DATA = {
       { program: "nwf", status: "not started", date: null, ref: "" },
       { program: "waystation", status: "not started", date: null, ref: "" },
       { program: "xerces", status: "not started", date: null, ref: "" }
+    ]
+  },
+  yard: {
+    widthIn: 948,
+    depthIn: 552,
+    bedStartIn: 96,
+    note: "All sizes are rough estimates from the satellite view. Measure the lot along the back fence and from the fence to the house, then fix them here.",
+    objects: [
+      {
+        id: "house",
+        kind: "structure",
+        name: "House",
+        u: 477,
+        v: 852,
+        w: 702,
+        d: 600,
+        h: 192,
+        density: 1,
+        planned: false,
+        notes: "Footprint and height are estimates (one story with a hip roof; 16 ft averages eaves and ridge). It shades the yard near the house late in the day."
+      },
+      {
+        id: "trampoline",
+        kind: "area",
+        name: "Trampoline",
+        surface: "trampoline",
+        shape: "circle",
+        u: 258,
+        v: 432,
+        r: 78,
+        planned: false,
+        notes: "Estimated from the satellite view; drag it into place and correct the size."
+      },
+      {
+        id: "patio",
+        kind: "area",
+        name: "Patio 8×10",
+        surface: "patio",
+        shape: "rect",
+        u: 900,
+        v: 492,
+        w: 96,
+        d: 120,
+        planned: false,
+        notes: "Estimated from the satellite view; drag it into place and correct the size."
+      },
+      {
+        id: "gravel",
+        kind: "area",
+        name: "Gravel strip",
+        surface: "gravel",
+        shape: "rect",
+        u: 900,
+        v: 216,
+        w: 96,
+        d: 432,
+        planned: false,
+        notes: "South side, past the patio. The future big outdoor bird enclosure goes here (add it as a planned structure with mesh walls)."
+      },
+      {
+        id: "tree-ne",
+        kind: "tree",
+        name: "Neighbor tree (NE)",
+        u: 60,
+        v: -216,
+        r: 168,
+        hBottom: 180,
+        hTop: 660,
+        density: 0.55,
+        owner: "neighbor",
+        notes: "Estimate. Several of these trees came down or were removed after a hurricane, so the canopy no longer reaches the fence; set the height and shade density to match what's left."
+      },
+      {
+        id: "tree-e",
+        kind: "tree",
+        name: "Neighbor tree (east)",
+        u: 470,
+        v: -300,
+        r: 150,
+        hBottom: 180,
+        hTop: 600,
+        density: 0.45,
+        owner: "neighbor",
+        notes: "Estimate. Several of these trees came down or were removed after a hurricane, so the canopy no longer reaches the fence; set the height and shade density to match what's left."
+      },
+      {
+        id: "tree-se",
+        kind: "tree",
+        name: "Neighbor tree (SE)",
+        u: 880,
+        v: -216,
+        r: 168,
+        hBottom: 180,
+        hTop: 660,
+        density: 0.55,
+        owner: "neighbor",
+        notes: "Estimate. Several of these trees came down or were removed after a hurricane, so the canopy no longer reaches the fence; set the height and shade density to match what's left."
+      }
     ]
   }
 };

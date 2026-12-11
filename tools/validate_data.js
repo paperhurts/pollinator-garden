@@ -35,6 +35,25 @@ if (b.paths) {
   });
 }
 
+// yard map
+if (D.yard) {
+  const y = D.yard;
+  if (!(y.widthIn > 0 && y.depthIn > 0)) err("yard.widthIn and yard.depthIn must be > 0");
+  if (!(y.bedStartIn >= 0) || y.bedStartIn + b.lengthIn > y.widthIn + 1) warn("yard.bedStartIn puts the bed past the end of the back fence");
+  const yids = new Set();
+  for (const o of y.objects || []) {
+    const where = `yard object "${o.id}"`;
+    if (!o.id || yids.has(o.id)) err(`${where}: missing or duplicate id`);
+    yids.add(o.id);
+    if (!["tree", "structure", "area"].includes(o.kind)) err(`${where}: kind must be tree, structure or area`);
+    if (!Number.isFinite(o.u) || !Number.isFinite(o.v)) err(`${where}: u and v must be numbers`);
+    if (o.kind === "tree" && !(o.r > 0 && o.hTop > o.hBottom && o.hBottom >= 0)) err(`${where}: needs r > 0 and hTop > hBottom >= 0`);
+    if (o.kind === "structure" && !(o.w > 0 && o.d > 0 && o.h > 0)) err(`${where}: needs w, d, h > 0`);
+    if (o.kind === "area" && !(o.shape === "circle" ? o.r > 0 : o.w > 0 && o.d > 0)) err(`${where}: needs a size`);
+    if (o.density != null && !(o.density >= 0 && o.density <= 1)) err(`${where}: density must be 0..1`);
+  }
+}
+
 // avoid list: match on genus + species
 const avoidKeys = (D.avoid || []).map(a => a.botanical.toLowerCase().split(/[\s/(),]+/).filter(w => w.length > 3).slice(0, 2));
 const isAvoided = bot => avoidKeys.find(k => k.every(w => bot.toLowerCase().includes(w)));
