@@ -37,7 +37,7 @@ header h1{font-size:22px;margin:0}
 .month-ctl{display:flex;align-items:center;gap:10px}
 .month-ctl input{width:230px;accent-color:var(--accent)}
 .month-ctl button{background:#fffbe8;color:var(--green-d);border:0;border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:12px}
-#monthLabel{min-width:78px;font-weight:600;font-family:Georgia,serif;font-size:16px}
+#monthLabel{width:13.5em;white-space:nowrap;font-weight:600;font-family:Georgia,serif;font-size:16px}  /* fixed: the slider mustn't jump as the month name changes */
 nav{display:flex;gap:2px;padding:0 14px;background:var(--green-d);flex-wrap:wrap}
 nav button{background:none;border:0;color:#dfe9d3;padding:9px 13px;font:inherit;cursor:pointer;border-bottom:3px solid transparent}
 nav button:hover{color:#fff}
@@ -67,7 +67,7 @@ label>span{display:inline-block;min-width:64px;color:var(--muted);font-size:12px
 /* design */
 .design-grid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px;align-items:start}
 .lower{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;margin-top:14px;align-items:start}
-@media (max-width:1100px){.design-grid,.lower{grid-template-columns:1fr}}
+@media (max-width:1100px){.design-grid,.lower{grid-template-columns:1fr} aside.palette{position:static;max-height:40vh}}
 .palette{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}
 .palette h4{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-family:inherit}
 .pi{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;cursor:pointer;user-select:none}
@@ -180,6 +180,7 @@ kbd{font-size:11px;border:1px solid #cfc3aa;border-radius:3px;padding:0 4px;back
         <div class="card">
           <div class="toolbar">
             <h3 style="margin:0">Plan view</h3>
+            <button data-bloommode="month">This month</button><button data-bloommode="all" title="Paint every plant in its flower color, as if everything bloomed at once">All in flower</button>
             <span class="hint" id="planHint"></span>
             <span class="grow"></span>
             <label class="row small" style="margin:0"><input type="checkbox" id="showRemoved"> show dead/removed</label>
@@ -189,7 +190,7 @@ kbd{font-size:11px;border:1px solid #cfc3aa;border-radius:3px;padding:0 4px;back
           <div class="planwrap" id="planWrap"></div>
           <div class="legend">
             <span><i style="background:var(--foliage);opacity:.6"></i>not in bloom (dot = its flower color)</span>
-            <span><i style="background:#e0a80d"></i>in bloom this month</span>
+            <span><i style="background:#e0a80d"></i><span id="bloomLegend">in bloom this month</span></span>
             <span><i style="border:1.5px dashed #8a8576"></i>planned</span>
             <span><i style="border:2px solid #2e8b3e"></i>thriving</span>
             <span><i style="border:2px solid #d08a1a"></i>struggling</span>
@@ -199,7 +200,7 @@ kbd{font-size:11px;border:1px solid #cfc3aa;border-radius:3px;padding:0 4px;back
         <div class="lower">
           <div>
             <div class="card">
-              <h3>From the yard <span class="muted small">(looking east at the fence, typical mature heights)</span></h3>
+              <div class="toolbar"><h3 style="margin:0">From the yard <span class="muted small">(looking east at the fence, typical mature heights)</span></h3><span class="grow"></span><span class="small muted">Color by</span><button data-bloommode="month">This month</button><button data-bloommode="all" title="Paint every plant in its flower color, as if everything bloomed at once">All in flower</button></div>
               <div id="elev"></div>
             </div>
             <div class="card">
@@ -564,7 +565,7 @@ function plantSvg(p, month) {
   const pl = P(p.plantId); if (!pl) return "";
   if (!LIVE(p.status) && !ui.showRemoved) return "";
   const r = pl.spreadIn / 2, dead = !LIVE(p.status);
-  const bloom = !dead && pl.bloom.includes(month);
+  const bloom = !dead && (ui.allBloom || pl.bloom.includes(month));
   const fill = dead ? "#a59d90" : bloom ? pl.color : FOLIAGE;
   const sel = ui.selected === p.id;
   const ring = sel ? "#141414" : STATUS[p.status].c;
@@ -685,7 +686,9 @@ function renderPlan() {
     svg.innerHTML = planInner(x0, x1, { uid: "d" + i });
   });
   $$("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === ui.view));
+  $$("[data-bloommode]").forEach(b => b.classList.toggle("on", (b.dataset.bloommode === "all") === !!ui.allBloom));
   const pl = ui.armed && P(ui.armed);
+  $("#bloomLegend").textContent = ui.allBloom ? "every plant in its flower color" : "in bloom this month";
   $("#planHint").innerHTML = pl ? `Placing <b>${esc(pl.common)}</b>: click the bed (<kbd>Esc</kbd> to stop)` : "";
 }
 function svgPoint(svg, e) { const m = svg.getScreenCTM().inverse(); const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return { x: pt.x, y: pt.y }; }
@@ -740,14 +743,15 @@ function renderElev() {
   live.slice().sort((a, b) => a.y - b.y).forEach(p => {
     const pl = P(p.plantId), h = typH(pl), w = pl.spreadIn, t = clamp(p.y / md, 0, 1);
     const g = Math.round(110 + t * 60), col = `rgb(${Math.round(70 + t * 50)},${g},${Math.round(60 + t * 35)})`;
-    const bloom = pl.bloom.includes(ui.month), op = p.status === "planned" ? .7 : 1, sel = p.id === ui.selected;
+    const all = !!ui.allBloom, bloom = !all && pl.bloom.includes(ui.month), op = p.status === "planned" ? .7 : 1, sel = p.id === ui.selected;
+    const fill = all ? pl.color : col, edge = sel ? ' stroke="#111" stroke-width="1.5"' : all ? ' stroke="rgba(255,255,255,.7)" stroke-width=".9"' : ' stroke="rgba(0,0,0,.12)" stroke-width=".6"';
     s += `<g opacity="${op}"><title>${esc(pl.common)}: about ${ftIn(h)} tall</title>`;
     if (pl.tier === "vine") {
       const vh = Math.min(h, fh);
-      s += `<rect x="${p.x - w / 2}" y="${-vh}" width="${w}" height="${vh}" rx="6" fill="${col}" fill-opacity=".75"${sel ? ' stroke="#111" stroke-width="1.5"' : ""}/>`;
+      s += `<rect x="${p.x - w / 2}" y="${-vh}" width="${w}" height="${vh}" rx="6" fill="${fill}" fill-opacity="${all ? .8 : .75}"${edge}/>`;
       if (bloom) for (let i = 0; i < 7; i++) s += `<circle cx="${p.x - w / 2 + 5 + ((i * 37) % (w - 10))}" cy="${-vh + 6 + ((i * 23) % (vh - 12))}" r="2.6" fill="${pl.color}"/>`;
     } else {
-      s += `<ellipse cx="${p.x}" cy="${-h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${col}"${sel ? ' stroke="#111" stroke-width="1.5"' : ' stroke="rgba(0,0,0,.12)" stroke-width=".6"'}/>`;
+      s += `<ellipse cx="${p.x}" cy="${-h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${fill}"${edge}/>`;
       if (bloom) s += `<ellipse cx="${p.x}" cy="${-h * .8}" rx="${w * .36}" ry="${Math.max(2.5, h * .16)}" fill="${pl.color}" fill-opacity=".92"/>`;
     }
     s += `</g>`;
@@ -1523,6 +1527,7 @@ function init() {
   };
   $$("#tabs button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
   $$("[data-view]").forEach(b => b.onclick = () => { ui.view = b.dataset.view; render(); });
+  $$("[data-bloommode]").forEach(b => b.onclick = () => { ui.allBloom = b.dataset.bloommode === "all"; render(); });
   $("#palSearch").oninput = renderPalette;
   $("#showRemoved").onchange = e => { ui.showRemoved = e.target.checked; render(); };
   $("#bloomAll").onchange = renderBloom;
