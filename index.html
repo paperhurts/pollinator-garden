@@ -139,6 +139,7 @@ kbd{font-size:11px;border:1px solid #cfc3aa;border-radius:3px;padding:0 4px;back
 </header>
 <nav id="tabs">
   <button data-tab="design">Design</button>
+  <button data-tab="yard">Yard</button>
   <button data-tab="bloom">Bloom calendar</button>
   <button data-tab="sun">Sun &amp; shade</button>
   <button data-tab="tracker">Tracker</button>
@@ -195,6 +196,40 @@ kbd{font-size:11px;border:1px solid #cfc3aa;border-radius:3px;padding:0 4px;back
     </div>
   </section>
 
+  <!-- YARD -->
+  <section class="tab" id="tab-yard">
+    <div class="design-grid" style="grid-template-columns:minmax(0,1fr) 330px">
+      <div class="card">
+        <div class="toolbar">
+          <h3 style="margin:0">Whole yard <span class="muted small">(north up, like a satellite view)</span></h3>
+          <span class="grow"></span>
+          <select id="yardOverlay">
+            <option value="none">No sun overlay</option>
+            <option value="hours">Hours of sun (day)</option>
+            <option value="shade">Shadows at a time</option>
+          </select>
+          <input type="date" id="yardDate">
+          <select id="yardAdd">
+            <option value="">+ Add…</option>
+            <option value="tree">Tree</option>
+            <option value="structure">Building or shed</option>
+            <option value="enclosure">Bird enclosure (planned)</option>
+            <option value="pond">Pond (planned)</option>
+            <option value="patio">Patio / paved area</option>
+            <option value="gravel">Gravel area</option>
+            <option value="area">Other area</option>
+          </select>
+        </div>
+        <div class="row" id="yardTimeRow"><span class="small muted">Solar time</span>
+          <input type="range" id="yardTime" min="5" max="20" step="0.25" class="grow">
+          <b id="yardTimeLabel" style="min-width:210px"></b></div>
+        <div class="planwrap" id="yardWrap"></div>
+        <div class="legend" id="yardLegend"></div>
+      </div>
+      <div class="card" id="yardDetail"></div>
+    </div>
+  </section>
+
   <!-- BLOOM -->
   <section class="tab" id="tab-bloom">
     <div class="card">
@@ -222,9 +257,9 @@ kbd{font-size:11px;border:1px solid #cfc3aa;border-radius:3px;padding:0 4px;back
       <p class="hint" id="sunSummary"></p>
     </div>
     <div class="two" style="margin-top:14px">
-      <div class="card"><h3>Hours of direct sun by distance from the fence</h3><div id="sunChart"></div></div>
+      <div class="card"><h3>Hours of direct sun by distance from the fence <span class="muted small">(averaged along the bed)</span></h3><div id="sunChart"></div></div>
       <div class="card"><h3>Through the year</h3><div id="sunYear"></div>
-        <p class="hint">Only the fence is modeled: no trees, house, or neighbors. Solar time; on the clock, solar noon in Gainesville is about 12:30 EST / 1:30 EDT. "Full sun" plants want 6+ hours.</p></div>
+        <p class="hint">Hours are averaged along the bed and include the fence plus the trees and buildings on the <a href="#yard">Yard</a> tab (dappled tree shade counts partly). Solar time; on the clock, solar noon in Gainesville is about 12:30 EST / 1:30 EDT. "Full sun" plants want 6+ hours.</p></div>
     </div>
   </section>
 
@@ -331,6 +366,7 @@ const TIERS = { vine:"Fence vine", back:"Back row", mid:"Middle", front:"Front",
 const LIGHT = { full:"full sun", "full-part":"sun to part shade", part:"part shade" };
 const FROST = { hardy:"frost-hardy", dieback:"freezes back, resprouts", tender:"frost-tender" };
 const POLL = { bees:"🐝 bees", butterflies:"🦋 butterflies", hummingbirds:"🐦 hummingbirds", moths:"🌙 moths" };
+const PROVIDES = ["nectar", "pollen", "seeds", "berries", "fruit", "foliage", "cover"];
 const STATUS = {
   planned:{label:"Planned", c:"#8a8576"}, planted:{label:"Planted", c:"#3c6638"},
   thriving:{label:"Thriving", c:"#2e8b3e"}, ok:{label:"OK", c:"#7a9a3a"},
@@ -391,7 +427,7 @@ function loadState() {
 function save() {
   store.setItem(LS_KEY, JSON.stringify({ data: D, basedOn: ui.basedOn, dirty: ui.dirty }));
 }
-function change(fn) { fn(); ui.dirty = true; save(); render(); }
+function change(fn) { fn(); ui.dirty = true; sunCache.clear(); heatCache.clear(); save(); render(); }
 
 // ─────────────────────────────────────────────── bed geometry
 function stations() { return D.bed.stations.slice().sort((a, b) => a.x - b.x); }
@@ -414,7 +450,12 @@ function bedPath(x0, x1) {
   return `M${x0} 0 L${x1} 0 ` + pts.reverse().map(([x, y]) => `L${x} ${y.toFixed(1)}`).join(" ") + " Z";
 }
 
-// ─────────────────────────────────────────────── sun model (fence only)
+// ─────────────────────────────────────────────── sun model: fence, trees, buildings
+// Everything works in the *yard frame* (inches): u runs along the back fence
+// (from the north corner when north is on the left), v runs out from the fence
+// into the yard (negative = beyond the fence, the neighbor's side). The bed's own
+// coordinates are the same frame shifted by yard.bedStartIn, so bed (x, y) is
+// yard (bedStart + x, y).
 function sunPos(lat, day, solarHour) {
   const decl = 23.44 * Math.sin(2 * Math.PI * (284 + day) / 365) * RAD;
   const h = (solarHour - 12) * 15 * RAD, phi = lat * RAD;
@@ -430,19 +471,68 @@ function shadowLen(sp) {
   if (c >= 0) return 0;                       // sun is out in front of the bed
   return D.bed.fenceHeightIn * (-c) / Math.tan(sp.alt);
 }
-const sunCache = new Map();
-function sunHours(dIn, day) {
-  const k = Math.round(dIn) + "|" + day + "|" + D.bed.fenceHeightIn + "|" + D.bed.fenceFacing + "|" + D.bed.fenceType + "|" + D.bed.latitude;
-  if (sunCache.has(k)) return sunCache.get(k);
-  let am = 0, pm = 0, first = null, last = null;
-  for (let t = 0; t < 24; t += 1 / 12) {
-    const sp = sunPos(D.bed.latitude, day, t);
-    if (sp.alt <= 2 * RAD) continue;           // ignore the sun skimming the horizon
-    if (dIn > shadowLen(sp)) { if (t < 12) am += 1 / 12; else pm += 1 / 12; if (first === null) first = t; last = t; }
+const Y = () => D.yard || { widthIn: D.bed.lengthIn, depthIn: 600, bedStartIn: 0, objects: [] };
+const bedStart = () => Y().bedStartIn || 0;
+// Unit vector toward the sun, in the yard frame (du, dv horizontal; dz up).
+function sunDir(sp) {
+  const f = D.bed.fenceFacing * RAD, uB = D.bed.northAt === "left" ? f - Math.PI / 2 : f + Math.PI / 2, c = Math.cos(sp.alt);
+  return { du: Math.cos(sp.az - uB) * c, dv: Math.cos(sp.az - f) * c, dz: Math.sin(sp.alt) };
+}
+// Fraction of light an object blocks on the ray from ground point (u, v) toward the sun (0 = none).
+function blocks(o, u, v, d) {
+  if (o.kind === "tree") {
+    // canopy = ellipsoid: radius r across, from hBottom to hTop
+    const rz = Math.max(1, (o.hTop - o.hBottom) / 2), hc = (o.hTop + o.hBottom) / 2;
+    const ox = (u - o.u) / o.r, oy = (v - o.v) / o.r, oz = -hc / rz;
+    const dx = d.du / o.r, dy = d.dv / o.r, dz = d.dz / rz;
+    const a = dx * dx + dy * dy + dz * dz, b = 2 * (ox * dx + oy * dy + oz * dz), c = ox * ox + oy * oy + oz * oz - 1;
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) return 0;
+    return (-b + Math.sqrt(disc)) / (2 * a) > 0 ? (o.density ?? .75) : 0;
   }
-  const r = { am, pm, hours: am + pm, first, last };
+  if (o.kind === "structure") {
+    // box centered on (u, v), w along the fence, d out from it, h tall
+    let t0 = 0, t1 = o.h / d.dz;
+    for (const [p, dd, lo, hi] of [[u, d.du, o.u - o.w / 2, o.u + o.w / 2], [v, d.dv, o.v - o.d / 2, o.v + o.d / 2]]) {
+      if (Math.abs(dd) < 1e-9) { if (p < lo || p > hi) return 0; continue; }
+      let a = (lo - p) / dd, b = (hi - p) / dd; if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return 0;
+    }
+    return o.density ?? 1;
+  }
+  return 0;
+}
+const obstacles = () => (Y().objects || []).filter(o => (o.kind === "tree" || o.kind === "structure") && !o.planned);
+// Light reaching ground point (u, v), 0..1.
+function lightAt(u, v, sp, obs = obstacles()) {
+  if (sp.alt <= 2 * RAD) return 0;            // ignore the sun skimming the horizon
+  if (v >= 0 && v < shadowLen(sp)) return 0;   // the back fence
+  const d = sunDir(sp);
+  let light = 1;
+  for (const o of obs) { const b = blocks(o, u, v, d); if (b) { light *= 1 - b; if (light < .02) return 0; } }
+  return light;
+}
+const sunCache = new Map();
+// Hours of direct sun at yard point (u, v) on a day of the year (dappled shade counts partly).
+function sunHoursAt(u, v, day, step = 1 / 12) {
+  const k = Math.round(u / 3) + "|" + Math.round(v / 3) + "|" + day + "|" + step;
+  if (sunCache.has(k)) return sunCache.get(k);
+  const obs = obstacles();
+  let am = 0, pm = 0;
+  for (let t = step / 2; t < 24; t += step) {
+    const l = lightAt(u, v, sunPos(D.bed.latitude, day, t), obs) * step;
+    if (t < 12) am += l; else pm += l;
+  }
+  const r = { am, pm, hours: am + pm };
   sunCache.set(k, r);
   return r;
+}
+// Same, in bed coordinates. With no x, averages along the bed (ends shaded by trees count).
+function sunHours(y, day, x) {
+  if (x != null) return sunHoursAt(bedStart() + x, y, day);
+  const xs = [.1, .3, .5, .7, .9].map(f => f * D.bed.lengthIn), rs = xs.map(xx => sunHoursAt(bedStart() + xx, y, day));
+  const avg = k => rs.reduce((a, r) => a + r[k], 0) / rs.length;
+  return { am: avg("am"), pm: avg("pm"), hours: avg("hours") };
 }
 
 // ─────────────────────────────────────────────── plan rendering
@@ -526,11 +616,19 @@ function planInner(x0, x1, opts = {}) {
   list.sort((a, b) => (a.id === ui.selected) - (b.id === ui.selected) || isVine(a) - isVine(b) || P(b.plantId).spreadIn - P(a.plantId).spreadIn);
   s += list.map(p => plantSvg(p, opts.month ?? ui.month)).join("");
   // shade goes over the plants so it reads at a glance
-  if (opts.shadow != null && opts.shadow > 0) {
-    const sh = opts.shadow; const pts = [];
-    for (let x = x0; x < x1; x += 6) pts.push(`${x},${Math.min(sh, depthAt(x)).toFixed(1)}`);
-    pts.push(`${x1},${Math.min(sh, depthAt(x1)).toFixed(1)}`);
-    s += `<polygon points="${x0},0 ${x1},0 ${pts.reverse().join(" ")}" fill="#1e2b4a" fill-opacity=".38" pointer-events="none"/>`;
+  if (opts.shadeAt) {
+    // light grid at one moment: fence, trees and buildings together; runs of equal shade merge into one rect
+    const sp = opts.shadeAt, obs = obstacles(), step = 6;
+    for (let y = 0; y < maxDepth(); y += step) {
+      let runX = null, runA = 0;
+      const flush = xe => { if (runX !== null && runA > 0) s += `<rect x="${runX}" y="${y}" width="${xe - runX}" height="${step}" fill="#1e2b4a" fill-opacity="${runA}" pointer-events="none"/>`; };
+      for (let x = x0; x < x1; x += step) {
+        const inBed = y < depthAt(x + step / 2);
+        const a = inBed ? Math.round((1 - lightAt(bedStart() + x + step / 2, y + step / 2, sp, obs)) * 4) / 4 * .45 : 0;
+        if (a !== runA) { flush(x); runX = x; runA = a; }
+      }
+      flush(x1);
+    }
   }
   return s;
 }
@@ -596,7 +694,7 @@ function onPlanMove(e) {
   p.x = Math.round(clamp(pt.x + drag.dx, 0, L));
   p.y = Math.round(clamp(pt.y + drag.dy, 1, depthAt(p.x)));
   drag.moved = true;
-  $$(`.plant[data-id="${p.id}"]`).forEach(g => g.setAttribute("transform", `translate(${p.x} ${p.y})`));
+  $$(`.plant[data-id="${CSS.escape(p.id)}"]`).forEach(g => g.setAttribute("transform", `translate(${p.x} ${p.y})`));
 }
 function onPlanUp() {
   if (!drag) return;
@@ -677,7 +775,7 @@ function computeWarnings() {
     if (path) W.push({ lvl: "warn", ids: [p.id], text: `${pl.common} at ${ft(p.x)} is planted on ${path}.` });
     if (pl.tier === "vine" && p.y > 18) W.push({ lvl: "info", ids: [p.id], text: `${pl.common} is ${ft(p.y)} from the fence; vines need to be against it to climb.` });
     const need = { full: 6, "full-part": 4, part: 0 }[pl.light];
-    const sh = sunHours(p.y, eqx).hours;
+    const sh = sunHours(p.y, eqx, p.x).hours;
     // vines skip this: they climb up into the sun
     if (pl.tier !== "vine" && sh < need - .25) W.push({ lvl: "warn", ids: [p.id], text: `${pl.common} at ${ft(p.y)} from the fence gets ~${sh.toFixed(1)} h of sun at the equinox; it wants ${need}+.` });
   }
@@ -725,7 +823,7 @@ function factsHTML(pl) {
     `<span class="chip">❄ ${FROST[pl.frost] || pl.frost}</span>`,
   ];
   return `<div class="chips">${chips.join("")}</div>${monthBar(pl)}
-    <div class="small">${pl.pollinators.map(x => POLL[x] || x).join(" · ")}</div>
+    <div class="small">${pl.pollinators.map(x => esc(POLL[x] || x)).join(" · ")}</div>
     ${pl.hostFor && pl.hostFor.length ? `<div class="small" style="margin-top:4px">🐛 <b>Host plant for:</b> ${esc(pl.hostFor.join(", "))}</div>` : ""}
     ${pl.nativeNote ? `<p class="note muted">${esc(pl.nativeNote)}</p>` : ""}
     ${pl.notes ? `<p class="note">${esc(pl.notes)}</p>` : ""}
@@ -757,7 +855,7 @@ function renderDetail() {
   const pl = P(p.plantId), wa = waterAdvice(p);
   el.innerHTML = `<div class="dh"><span class="sw big" style="background:${pl.color}"></span><div><h3>${esc(pl.common)}</h3><i>${esc(pl.botanical)}</i></div></div>
     ${factsHTML(pl)}
-    <div class="small muted">${ft(p.x)} from the ${D.bed.northAt === "left" ? "north" : "south"} end · ${ft(p.y)} out from the fence · ~${sunHours(p.y, doy(ui.sunDate)).hours.toFixed(1)} h sun on ${ui.sunDate.slice(5)}</div>
+    <div class="small muted">${ft(p.x)} from the ${D.bed.northAt === "left" ? "north" : "south"} end · ${ft(p.y)} out from the fence · ~${sunHours(p.y, doy(ui.sunDate), p.x).hours.toFixed(1)} h sun on ${ui.sunDate.slice(5)}</div>
     <h4>Tracking</h4>
     <label><span>Status</span> <select data-f="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${p.status === k ? " selected" : ""}>${v.label}</option>`).join("")}</select></label>
     <label><span>Planted</span> <input type="date" data-f="planted" value="${p.planted || ""}"></label>
@@ -801,6 +899,221 @@ function deleteSelected() {
   change(() => { D.placements = D.placements.filter(q => q.id !== p.id); ui.selected = null; });
 }
 
+// ─────────────────────────────────────────────── yard tab
+// Drawn north-up with the back fence on the right (east), like the satellite
+// view: screen X = -v, screen Y = u (flipped when north is on the right).
+const SURFACES = { patio: "#cfc7b8", gravel: "#dcd6c8", pond: "#86b9db", lawn: "#cfe0b5", mulch: "#c9a982", trampoline: "none", garden: "#d8c29a", other: "#e2dccf" };
+const heatCache = new Map();
+const toScr = (u, v) => ({ X: -v, Y: D.bed.northAt === "left" ? u : Y().widthIn - u });
+const fromScr = (X, Yy) => ({ u: D.bed.northAt === "left" ? Yy : Y().widthIn - Yy, v: -X });
+const compass = b => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round((((b % 360) + 360) % 360) / 45) % 8];
+const objExtent = o => o.kind === "tree" || o.shape === "circle" ? { a: o.r, b: o.r } : { a: o.w / 2, b: o.d / 2 };
+let yardSvg = null, ydrag = null;
+
+function yardBounds() {
+  const y = Y(); let u0 = 0, u1 = y.widthIn, v0 = -240, v1 = y.depthIn;
+  for (const o of y.objects) { const e = objExtent(o); u0 = Math.min(u0, o.u - e.a); u1 = Math.max(u1, o.u + e.a); v0 = Math.min(v0, o.v - e.b); v1 = Math.max(v1, o.v + e.b); }
+  return { u0: u0 - 30, u1: u1 + 30, v0: v0 - 30, v1: v1 + 30 };
+}
+function heatColor(h) {
+  const stops = [[0, [51, 65, 92]], [3, [110, 130, 150]], [6, [205, 205, 120]], [9, [240, 190, 70]], [13, [232, 120, 30]]];
+  for (let i = 1; i < stops.length; i++) if (h <= stops[i][0] || i === stops.length - 1) {
+    const [h0, c0] = stops[i - 1], [h1, c1] = stops[i], t = clamp((h - h0) / (h1 - h0), 0, 1);
+    return `rgb(${c0.map((c, k) => Math.round(c + (c1[k] - c) * t)).join(",")})`;
+  }
+}
+function yardHeat(day) {
+  const k = day + "|" + JSON.stringify(Y()) + "|" + D.bed.fenceHeightIn + D.bed.fenceType;
+  if (heatCache.has(k)) return heatCache.get(k);
+  const y = Y(), cells = [], step = 24;
+  for (let u = 0; u < y.widthIn; u += step) for (let v = 0; v < y.depthIn; v += step)
+    cells.push({ u, v, h: sunHoursAt(u + step / 2, v + step / 2, day, 1 / 4).hours });
+  heatCache.set(k, cells);
+  return cells;
+}
+function rectScr(u, v, w, d) {   // centered rect in yard frame → screen rect
+  const a = toScr(u - w / 2, v - d / 2), b = toScr(u + w / 2, v + d / 2);
+  return { x: Math.min(a.X, b.X), y: Math.min(a.Y, b.Y), w: Math.abs(a.X - b.X), h: Math.abs(a.Y - b.Y) };
+}
+function objSvg(o) {
+  const sel = ui.ySelected === o.id, c = toScr(o.u, o.v), dash = o.planned ? ' stroke-dasharray="8 5"' : "";
+  const stroke = sel ? `stroke="#111" stroke-width="4"` : `stroke="rgba(0,0,0,.35)" stroke-width="1.5"`;
+  let s = `<g class="yobj" data-id="${o.id}" style="cursor:grab"><title>${esc(o.name)}${o.planned ? " (planned)" : ""}</title>`;
+  const K = ui.yK || 1, label = (txt, dy = 0, size = 13) => `<text x="${c.X}" y="${c.Y + dy * K}" font-size="${size * K}" text-anchor="middle" fill="#1f2a1c" font-weight="600" pointer-events="none" style="paint-order:stroke" stroke="rgba(255,255,255,.75)" stroke-width="${3 * K}">${esc(txt)}</text>`;
+  if (o.kind === "tree") {
+    s += `<circle cx="${c.X}" cy="${c.Y}" r="${o.r}" fill="#3f6e35" fill-opacity="${.15 + (o.density ?? .7) * .35}" ${stroke}${dash}/>`;
+    s += `<circle cx="${c.X}" cy="${c.Y}" r="7" fill="#6b4a2b"/>`;
+    s += label(o.name, -o.r * .35 / K) + label(`${Math.round(o.hTop / 12)} ft tall`, -o.r * .35 / K + 15, 11);
+  } else if (o.kind === "structure") {
+    const r = rectScr(o.u, o.v, o.w, o.d);
+    s += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${o.density < 1 ? "#efe6cf" : "#b9b0a2"}" fill-opacity="${o.planned ? .6 : .95}" ${stroke}${dash}/>`;
+    if (o.density < 1) s += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="url(#ymesh)" pointer-events="none"/>`;
+    s += label(o.name, -4) + label(`${Math.round(o.h / 12)} ft tall`, 12, 11);
+  } else {
+    const fill = SURFACES[o.surface] || SURFACES.other;
+    if (o.shape === "circle") s += `<circle cx="${c.X}" cy="${c.Y}" r="${o.r}" fill="${fill}" fill-opacity="${fill === "none" ? 0 : o.planned ? .6 : .9}" ${o.surface === "trampoline" && !sel ? 'stroke="#6a4fa3" stroke-width="5"' : stroke}${dash}/>`;
+    else { const r = rectScr(o.u, o.v, o.w, o.d); s += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${fill}" fill-opacity="${o.planned ? .6 : .9}" ${stroke}${dash}/>`; if (o.surface === "gravel") s += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="url(#ygravel)" pointer-events="none"/>`; }
+    s += label(o.name, 4, 12);
+  }
+  return s + `</g>`;
+}
+function renderYard() {
+  const y = Y(), bnd = yardBounds(), day = doy(ui.sunDate), mode = ui.yardOverlay || "none";
+  const a = toScr(bnd.u0, bnd.v1), b = toScr(bnd.u1, bnd.v0);
+  const vb = { x: Math.min(a.X, b.X), y: Math.min(a.Y, b.Y), w: Math.abs(a.X - b.X), h: Math.abs(a.Y - b.Y) };
+  const K = ui.yK = vb.w / 800;   // text and strokes scale with the view so labels stay readable
+  let s = `<defs><pattern id="ygravel" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.3" fill="#a59d8c"/><circle cx="8" cy="7" r="1" fill="#a59d8c"/></pattern>
+    <pattern id="ymesh" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0L12 12M12 0L0 12" stroke="#a5946c" stroke-width=".8"/></pattern></defs>`;
+  // neighbor's side and the yard
+  const beyond = rectScr((bnd.u0 + bnd.u1) / 2, bnd.v0 / 2, bnd.u1 - bnd.u0, -bnd.v0);
+  s += `<rect x="${beyond.x}" y="${beyond.y}" width="${beyond.w}" height="${beyond.h}" fill="#d9dfcf"/>`;
+  const yr = rectScr(y.widthIn / 2, y.depthIn / 2, y.widthIn, y.depthIn);
+  s += `<rect x="${yr.x}" y="${yr.y}" width="${yr.w}" height="${yr.h}" fill="#e2ebd0"/>`;
+  if (mode === "hours") for (const c of yardHeat(day)) { const r = rectScr(c.u + 12, c.v + 12, 24, 24); s += `<rect x="${r.x}" y="${r.y}" width="${r.w + .5}" height="${r.h + .5}" fill="${heatColor(c.h)}" fill-opacity=".72"><title>${c.h.toFixed(1)} h</title></rect>`; }
+  // areas first, then the bed, then buildings and trees on top
+  for (const o of y.objects.filter(o => o.kind === "area")) s += objSvg(o);
+  const L = D.bed.lengthIn, bs = bedStart(), pts = [];
+  for (let x = 0; x <= L; x += 12) pts.push(toScr(bs + x, 0));
+  for (let x = L; x >= 0; x -= 12) pts.push(toScr(bs + x, depthAt(x)));
+  s += `<polygon points="${pts.map(p => `${p.X},${p.Y}`).join(" ")}" fill="var(--soil)" fill-opacity="${mode === "hours" ? .35 : .95}" stroke="#a08355" stroke-width="1.5"/>`;
+  for (const p of D.placements) {
+    const pl = P(p.plantId); if (!pl || !LIVE(p.status)) continue;
+    const c = toScr(bs + p.x, p.y), bloom = pl.bloom.includes(ui.month);
+    s += `<circle cx="${c.X}" cy="${c.Y}" r="${pl.tier === "vine" ? 5 : pl.spreadIn / 2}" fill="${bloom ? pl.color : FOLIAGE}" fill-opacity="${mode === "hours" ? .35 : .7}" pointer-events="none"/>`;
+  }
+  const bl = toScr(bs + L / 2, maxDepth() + 26);
+  s += `<text x="${bl.X}" y="${bl.Y + 0}" font-size="${12 * K}" fill="#6d5a3a" text-anchor="middle" transform="rotate(-90 ${bl.X} ${bl.Y})" pointer-events="none">pollinator bed (edit on Design)</text>`;
+  if (mode === "shade") {
+    const sp = sunPos(D.bed.latitude, day, ui.sunTime), obs = obstacles();
+    for (let u = 0; u < y.widthIn; u += 18) for (let v = 0; v < y.depthIn; v += 18) {
+      const l = lightAt(u + 9, v + 9, sp, obs);
+      if (l < .97) { const r = rectScr(u + 9, v + 9, 18, 18); s += `<rect x="${r.x}" y="${r.y}" width="${r.w + .4}" height="${r.h + .4}" fill="#1e2b4a" fill-opacity="${((1 - l) * .5).toFixed(2)}" pointer-events="none"/>`; }
+    }
+  }
+  // back fence
+  const f0 = toScr(0, 0), f1 = toScr(y.widthIn, 0);
+  s += `<line x1="${f0.X}" y1="${f0.Y}" x2="${f1.X}" y2="${f1.Y}" stroke="var(--wood)" stroke-width="7"/>`;
+  for (const o of y.objects.filter(o => o.kind === "structure")) s += objSvg(o);
+  for (const o of y.objects.filter(o => o.kind === "tree")) s += objSvg(o);
+  // labels, compass, scale
+  const out = compass(D.bed.fenceFacing + 180), lbl = toScr((bnd.u0 + bnd.u1) / 2, bnd.v0 + 40);
+  s += `<text x="${lbl.X}" y="${lbl.Y}" font-size="${13 * K}" fill="#6e7563" text-anchor="middle" transform="rotate(90 ${lbl.X} ${lbl.Y})">neighbor's side (${out} of the back fence)</text>`;
+  s += `<text x="${vb.x + 14 * K}" y="${vb.y + 26 * K}" font-size="${22 * K}" font-weight="700" fill="#5c5446">N ↑</text>`;
+  s += `<g transform="translate(${vb.x + 14 * K} ${vb.y + vb.h - 16 * K})"><rect width="120" height="${6 * K}" fill="#5c5446"/><rect width="60" height="${6 * K}" fill="#fff" stroke="#5c5446"/><text y="${-5 * K}" font-size="${11 * K}" fill="#5c5446">10 ft</text></g>`;
+  if (!yardSvg || !yardSvg.isConnected) {
+    yardSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    yardSvg.style.maxHeight = "78vh";
+    yardSvg.addEventListener("pointerdown", onYardDown); yardSvg.addEventListener("pointermove", onYardMove);
+    yardSvg.addEventListener("pointerup", onYardUp); yardSvg.addEventListener("pointercancel", onYardUp);
+    $("#yardWrap").innerHTML = ""; $("#yardWrap").appendChild(yardSvg);
+  }
+  yardSvg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  yardSvg.innerHTML = s;
+  // controls + legend
+  $("#yardOverlay").value = mode; $("#yardDate").value = ui.sunDate; $("#yardTime").value = ui.sunTime;
+  $("#yardTimeRow").style.display = mode === "shade" ? "" : "none";
+  const sp = sunPos(D.bed.latitude, day, ui.sunTime);
+  $("#yardTimeLabel").textContent = `${fmtSolar(ui.sunTime)} · ${sp.alt > 0 ? `sun ${Math.round(sp.alt / RAD)}° up, in the ${compass(sp.az / RAD)}` : "sun down"}`;
+  $("#yardLegend").innerHTML = mode === "hours"
+    ? [0, 3, 6, 9, 12].map(h => `<span><i style="background:${heatColor(h)}"></i>${h} h</span>`).join("") + `<span>direct sun on ${ui.sunDate}; dappled tree shade counts partly</span>`
+    : `<span>Drag anything to move it. Click to edit its size, height and how dense its shade is. Dashed = planned.</span>`;
+  renderYardDetail();
+}
+function onYardDown(e) {
+  const g = e.target.closest(".yobj"), m = yardSvg.getScreenCTM().inverse(), pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m), yp = fromScr(pt.x, pt.y);
+  if (!g) { if (ui.ySelected) { ui.ySelected = null; renderYard(); } return; }
+  const o = Y().objects.find(q => q.id === g.dataset.id);
+  ui.ySelected = o.id; ydrag = { o, du: o.u - yp.u, dv: o.v - yp.v, moved: false };
+  yardSvg.setPointerCapture(e.pointerId);
+  renderYard();
+}
+function onYardMove(e) {
+  if (!ydrag) return;
+  const m = yardSvg.getScreenCTM().inverse(), pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m), yp = fromScr(pt.x, pt.y);
+  ydrag.o.u = Math.round(yp.u + ydrag.du); ydrag.o.v = Math.round(yp.v + ydrag.dv); ydrag.moved = true;
+  const g = yardSvg.querySelector(`.yobj[data-id="${CSS.escape(ydrag.o.id)}"]`);
+  if (g) g.outerHTML = objSvg(ydrag.o);
+}
+function onYardUp() { if (!ydrag) return; const moved = ydrag.moved; ydrag = null; if (moved) change(() => {}); }
+
+function addYardObject(kind) {
+  const y = Y(), mid = y.widthIn / 2;
+  const base = { id: "y" + Date.now().toString(36), notes: "" };
+  const make = {
+    tree: { kind: "tree", name: "Tree", u: mid, v: -180, r: 144, hBottom: 144, hTop: 540, density: .65, owner: "neighbor" },
+    structure: { kind: "structure", name: "Shed", u: mid, v: y.depthIn / 2, w: 96, d: 120, h: 108, density: 1, planned: true },
+    enclosure: { kind: "structure", name: "Bird enclosure", u: y.widthIn - 60, v: y.depthIn / 2, w: 96, d: 240, h: 96, density: .25, planned: true },
+    pond: { kind: "area", name: "Pond", surface: "pond", shape: "circle", u: mid, v: y.depthIn * .55, r: 48, planned: true },
+    patio: { kind: "area", name: "Patio", surface: "patio", shape: "rect", u: mid, v: y.depthIn - 60, w: 96, d: 120, planned: false },
+    gravel: { kind: "area", name: "Gravel", surface: "gravel", shape: "rect", u: mid, v: y.depthIn / 2, w: 96, d: 240, planned: false },
+    area: { kind: "area", name: "Area", surface: "other", shape: "rect", u: mid, v: y.depthIn / 2, w: 120, d: 120, planned: true },
+  }[kind];
+  if (!make) return;
+  change(() => { D.yard = D.yard || Y(); const o = { ...base, ...make }; D.yard.objects.push(o); ui.ySelected = o.id; });
+}
+function renderYardDetail() {
+  const el = $("#yardDetail"), y = Y(), o = y.objects.find(q => q.id === ui.ySelected);
+  const ftIn12 = v => Math.round(v / 12 * 10) / 10;
+  const num = (key, label, val, step = 0.5, hint = "") => `<label><span>${label}</span> <input type="number" step="${step}" data-yk="${key}" value="${val}" style="width:80px"> ${hint}</label>`;
+  if (!o) {
+    const eqx = doy(ui.sunDate.slice(0, 4) + "-03-20"), jun = doy(ui.sunDate.slice(0, 4) + "-06-21"), L = D.bed.lengthIn;
+    const spot = (f, day) => sunHoursAt(bedStart() + f * L, 36, day).hours.toFixed(1);
+    el.innerHTML = `<h3>Yard</h3>
+      <p class="small">Sun on the bed, 3 ft out from the fence:</p>
+      <table><thead><tr><th></th><th>Mar 20</th><th>Jun 21</th></tr></thead><tbody>
+        ${[["North end", .05], ["Middle", .5], ["South end", .95]].map(([n, f]) => `<tr><td>${n}</td><td>${spot(f, eqx)} h</td><td>${spot(f, jun)} h</td></tr>`).join("")}
+      </tbody></table>
+      <p class="hint">The trees and their sizes are <b>estimates</b> from the satellite view and what you described. Drag each one to where it really is and set its height and how dense its shade is. Every sun number in the app updates.</p>
+      <h4>Lot</h4>
+      ${num("widthIn", "Along fence", ftIn12(y.widthIn), 0.5, "ft")}
+      ${num("depthIn", "Fence→house", ftIn12(y.depthIn), 0.5, "ft")}
+      ${num("bedStartIn", "Bed starts", ftIn12(y.bedStartIn), 0.5, `ft from the ${D.bed.northAt === "left" ? "north" : "south"} corner`)}
+      ${y.note ? `<p class="hint">${esc(y.note)}</p>` : ""}`;
+    $$("[data-yk]", el).forEach(inp => inp.onchange = () => change(() => { D.yard = D.yard || Y(); D.yard[inp.dataset.yk] = Math.round(+inp.value * 12); }));
+    return;
+  }
+  const kindLabel = o.kind === "tree" ? "Tree" : o.kind === "structure" ? "Building / structure" : "Area";
+  let f = `<h3>${esc(o.name)}</h3><div class="small muted">${kindLabel}${o.planned ? " · planned" : ""}</div>
+    <label><span>Name</span> <input data-ok="name" value="${esc(o.name)}" style="width:180px"></label>
+    ${num("u", "Along fence", ftIn12(o.u), 0.5, `ft from the ${D.bed.northAt === "left" ? "north" : "south"} corner`)}
+    ${num("v", "Out from fence", ftIn12(o.v), 0.5, "ft (negative = beyond it)")}`;
+  if (o.kind === "tree") f += `
+    ${num("r", "Canopy", ftIn12(o.r * 2), 1, "ft across")}
+    ${num("hBottom", "Lowest limbs", ftIn12(o.hBottom), 1, "ft up")}
+    ${num("hTop", "Top", ftIn12(o.hTop), 1, "ft up")}
+    <label><span>Shade</span> <select data-ok="density">${[[.35, "sparse / thinned (pine)"], [.55, "light"], [.7, "medium"], [.85, "dense (live oak)"]].map(([v, t]) => `<option value="${v}"${Math.abs((o.density ?? .7) - v) < .08 ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label><span>Whose</span> <select data-ok="owner">${["neighbor", "mine"].map(v => `<option${o.owner === v ? " selected" : ""}>${v}</option>`).join("")}</select></label>`;
+  else if (o.kind === "structure") f += `
+    ${num("w", "Length", ftIn12(o.w), 0.5, "ft along the fence")}
+    ${num("d", "Width", ftIn12(o.d), 0.5, "ft out from it")}
+    ${num("h", "Height", ftIn12(o.h), 0.5, "ft")}
+    <label><span>Walls</span> <select data-ok="density"><option value="1"${o.density >= 1 ? " selected" : ""}>solid</option><option value="0.25"${o.density < 1 ? " selected" : ""}>mesh / open (aviary)</option></select></label>
+    <label class="row"><input type="checkbox" data-ok="planned"${o.planned ? " checked" : ""}> planned (doesn't cast shade yet)</label>`;
+  else f += `
+    <label><span>Surface</span> <select data-ok="surface">${Object.keys(SURFACES).map(k => `<option${o.surface === k ? " selected" : ""}>${k}</option>`).join("")}</select></label>
+    <label><span>Shape</span> <select data-ok="shape"><option${o.shape === "rect" ? " selected" : ""}>rect</option><option${o.shape === "circle" ? " selected" : ""}>circle</option></select></label>
+    ${o.shape === "circle" ? num("r", "Diameter", ftIn12(o.r * 2), 0.5, "ft") : num("w", "Length", ftIn12(o.w), 0.5, "ft along the fence") + num("d", "Width", ftIn12(o.d), 0.5, "ft out from it")}
+    <label class="row"><input type="checkbox" data-ok="planned"${o.planned ? " checked" : ""}> planned</label>`;
+  f += `<label><span>Notes</span><textarea data-ok="notes">${esc(o.notes || "")}</textarea></label>
+    <div class="row"><span class="grow"></span><button class="danger" id="yDel">Delete</button></div>`;
+  if (o.kind === "tree") f += `<p class="hint">A tree beyond the fence shades the bed in the morning; the higher and closer it is, the later in the day its shade reaches.</p>`;
+  el.innerHTML = f;
+  $$("[data-yk]", el).forEach(inp => inp.onchange = () => change(() => {
+    const k = inp.dataset.yk, val = Math.round(+inp.value * 12);
+    o[k] = k === "r" ? Math.round(val / 2) : val;
+    if (o.kind === "area" && o.shape === "circle" && k === "r") { o.w = o.d = o.r * 2; }
+  }));
+  $$("[data-ok]", el).forEach(inp => inp.onchange = () => change(() => {
+    const k = inp.dataset.ok;
+    if (inp.type === "checkbox") o[k] = inp.checked;
+    else if (k === "density") o[k] = +inp.value;
+    else o[k] = inp.value;
+    if (k === "shape" && o.shape === "circle" && !o.r) o.r = Math.round(Math.min(o.w, o.d) / 2);
+    if (k === "shape" && o.shape === "rect" && !o.w) { o.w = o.d = o.r * 2; }
+  }));
+  $("#yDel").onclick = () => { if (confirm(`Delete ${o.name} from the yard map?`)) change(() => { D.yard.objects = D.yard.objects.filter(q => q.id !== o.id); ui.ySelected = null; }); };
+}
+
 // ─────────────────────────────────────────────── bloom tab
 function renderBloom() {
   const all = $("#bloomAll").checked;
@@ -821,11 +1134,11 @@ function renderSun() {
   const up = sp.alt > 0;
   $("#sunTimeLabel").textContent = `${fmtSolar(ui.sunTime)} · ${up ? `sun ${Math.round(sp.alt / RAD)}° up, bearing ${Math.round(sp.az / RAD)}°` : "sun down"}`;
   const L = D.bed.lengthIn;
-  $("#sunPlan").innerHTML = `<svg viewBox="${viewBoxFor(0, L)}">${planInner(0, L, { uid: "s", shadow: up ? sh : Infinity, month: +ui.sunDate.slice(5, 7) })}</svg>`;
-  const md = maxDepth(); const rowsD = [12, 24, 36, 48, 60, 72].filter(d => d <= md + 6);
+  $("#sunPlan").innerHTML = `<svg viewBox="${viewBoxFor(0, L)}">${planInner(0, L, { uid: "s", shadeAt: sp, month: +ui.sunDate.slice(5, 7) })}</svg>`;
+  const md = maxDepth(); const rowsD = [12, 36, 60, 84, 108].filter(d => d <= md + 6);
   const h = rowsD.map(d => [d, sunHours(d - 6, day)]);
-  $("#sunSummary").innerHTML = !up ? "The sun is down." : sh === 0 ? "No fence shadow in the bed right now; the sun is on the yard side." :
-    `The fence shadow reaches <b>${sh === Infinity ? "everywhere" : ft(sh)}</b> into the bed. ` + h.map(([d, r]) => `${d / 12}′ out: ${r.hours.toFixed(1)} h`).join(" · ");
+  $("#sunSummary").innerHTML = !up ? "The sun is down." : sh === 0 ? `No fence shadow in the bed right now; the sun is on the yard side. Daily sun: ${h.map(([d, r]) => `${d / 12}′ out: ${r.hours.toFixed(1)} h`).join(" · ")}` :
+    `The fence shadow reaches <b>${sh === Infinity ? "everywhere" : ft(sh)}</b> into the bed${obstacles().some(o => o.kind === "tree") ? "; tree shade shows as darker patches" : ""}. Daily sun: ` + h.map(([d, r]) => `${d / 12}′ out: ${r.hours.toFixed(1)} h`).join(" · ");
   // chart: hours vs distance
   const W = 360, H = 170, steps = []; for (let d = 3; d <= md; d += 6) steps.push(d);
   const bw = (W - 40) / steps.length;
@@ -875,7 +1188,7 @@ function renderTracker() {
     `<p class="hint">Skip a day after ¼″ or more of rain. Water early, not 10 am–4 pm. Soak the rootball, not the mulch. Schedule follows <a href="https://edis.ifas.ufl.edu/publication/EP391" target="_blank" rel="noopener">UF/IFAS EP391</a> (every 2–4 days in North/Central Florida until roots reach the canopy edge), with extra water the first two weeks for small pots.</p>`
     : `<p class="muted">Nothing in the ground yet. When you plant something, set its status to Planted and the watering schedule starts here.</p>`;
   const recent = pl.flatMap(p => p.log.map(l => ({ ...l, p }))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15);
-  $("#recentLog").innerHTML = recent.length ? recent.map(l => `<div><time>${l.date}</time><b>${esc(P(l.p.plantId).common)}</b> ${l.status ? `<span class="st" style="background:${STATUS[l.status]?.c}">${STATUS[l.status]?.label}</span>` : ""} ${esc(l.note)}</div>`).join("") : `<span class="muted">No log entries yet.</span>`;
+  $("#recentLog").innerHTML = recent.length ? recent.map(l => `<div><time>${esc(l.date)}</time><b>${esc(P(l.p.plantId).common)}</b> ${l.status ? `<span class="st" style="background:${STATUS[l.status]?.c}">${STATUS[l.status]?.label}</span>` : ""} ${esc(l.note)}</div>`).join("") : `<span class="muted">No log entries yet.</span>`;
   const f = $("#trkFilter").value;
   const rows = pl.filter(p => f === "all" ? true : f === "ground" ? INGROUND(p.status) : f === "planned" ? p.status === "planned" : ["struggling", "dead"].includes(p.status)).sort((a, b) => a.x - b.x || a.y - b.y);
   $("#trackTable").innerHTML = `<table><thead><tr><th>Plant</th><th>Where</th><th>Status</th><th>Planted</th><th>Light / water</th><th>Last note</th></tr></thead><tbody>` +
@@ -935,18 +1248,20 @@ function renderSanctuary() {
     return { sp, food, host, shrubs, ground, native, milk: milk.length, milkSp, spring: nectarIn([3, 4, 5]), summer: nectarIn([6, 7, 8]), fall: nectarIn([9, 10, 11]) };
   };
   const R = calc(real), A = calc(allLive);
-  const water = F.birdbath || F.puddlingStation || F.pond;
+  const ponds = Y().objects.filter(o => o.kind === "area" && o.surface === "pond");
+  const water = F.birdbath || F.puddlingStation || F.pond || ponds.some(o => !o.planned);
+  const waterState = water ? "y" : usePlanned && ponds.length ? "p" : "n";
   const coverN = (x) => (x.shrubs >= 3) + (x.ground > 0) + !!F.brushPile + !!F.rockPile + !!F.matureTrees;
   const youngN = (x) => (x.host > 0) + (x.shrubs >= 3) + !!F.beeHotel + !!F.matureTrees + !!F.pond;
   const sustN = (x) => (x.native >= .7) + !!PR.removeInvasives + !!PR.noPesticides + !!PR.noSyntheticFertilizer + !!PR.compost + !!PR.mulch + !!PR.dripIrrigation + !!PR.rainBarrel + !!PR.reduceLawn;
-  const eqx = doy(new Date().getFullYear() + "-03-20"), midSun = sunHours(maxDepth() / 2, eqx).hours;
+  const eqx = doy(new Date().getFullYear() + "-03-20"), midSun = sunHours(maxDepth() / 2, eqx).hours;   // averaged along the bed
   const appRow = k => { const a = S.applications.find(x => x.program === k) || {}; return `<div class="row" style="margin-top:10px"><select data-app="${k}" data-f="status">${["not started", "ready", "applied", "certified"].map(s => `<option${a.status === s ? " selected" : ""}>${s}</option>`).join("")}</select>
-    <input type="date" data-app="${k}" data-f="date" value="${a.date || ""}"><input data-app="${k}" data-f="ref" value="${esc(a.ref || "")}" placeholder="cert #" style="width:90px"></div>`; };
+    <input type="date" data-app="${k}" data-f="date" value="${esc(a.date || "")}"><input data-app="${k}" data-f="ref" value="${esc(a.ref || "")}" placeholder="cert #" style="width:90px"></div>`; };
   const card = (k, body) => `<div class="card" style="margin:0"><h3><a href="${PROGRAMS[k].url}" target="_blank" rel="noopener">${PROGRAMS[k].name}</a></h3><div class="small muted">${PROGRAMS[k].fee}</div>${body}${appRow(k)}</div>`;
-  const foodTxt = x => [...x.food].join(", ") || "none";
+  const foodTxt = x => esc([...x.food].join(", ")) || "none";
   let s = card("nwf",
     req(mark(R.food.size >= 3, A.food.size >= 3), "Food: 3+ kinds", `Plan provides: ${foodTxt(A)}`) +
-    req(water ? "y" : "n", "Water: 1 source", "Birdbath, puddling station, or pond (tick it under Habitat features)") +
+    req(waterState, "Water: 1 source", "Birdbath, puddling station, or pond (tick it below, or add a pond on the Yard tab)") +
     req(mark(coverN(R) >= 2, coverN(A) >= 2), "Cover: 2 kinds", "Dense shrubs (3+ back-row shrubs), groundcover, brush/rock pile, trees") +
     req(mark(youngN(R) >= 2, youngN(A) >= 2), "Places to raise young: 2", "Caterpillar host plants, dense shrubs, bee hotel, trees, pond") +
     req(mark(sustN(R) >= 2, sustN(A) >= 2), "Sustainable practices: 2+", `${Math.round(A.native * 100)}% native plants (NWF's goal is 70%+), plus the practices you tick`));
@@ -979,9 +1294,9 @@ function renderSanctuary() {
 // ─────────────────────────────────────────────── tasks + journal
 function renderTasks() {
   $("#taskList").innerHTML = D.tasks.map((t, i) => `<li class="${t.done ? "done" : ""}"><label class="row" style="margin:0;align-items:flex-start"><input type="checkbox" data-t="${i}"${t.done ? " checked" : ""}>
-    <span class="grow"><span class="tt">${esc(t.title)}</span>${t.due ? ` <span class="chip">due ${t.due}</span>` : ""}${t.notes ? `<br><span class="small muted">${esc(t.notes)}</span>` : ""}</span></label></li>`).join("");
+    <span class="grow"><span class="tt">${esc(t.title)}</span>${t.due ? ` <span class="chip">due ${esc(t.due)}</span>` : ""}${t.notes ? `<br><span class="small muted">${esc(t.notes)}</span>` : ""}</span></label></li>`).join("");
   $$("[data-t]").forEach(c => c.onchange = () => change(() => D.tasks[+c.dataset.t].done = c.checked));
-  $("#journal").innerHTML = D.journal.slice().sort((a, b) => b.date.localeCompare(a.date)).map(j => `<div><time>${j.date}</time>${esc(j.note)} ${(j.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join(" ")}</div>`).join("") || `<span class="muted">Nothing yet.</span>`;
+  $("#journal").innerHTML = D.journal.slice().sort((a, b) => b.date.localeCompare(a.date)).map(j => `<div><time>${esc(j.date)}</time>${esc(j.note)} ${(j.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join(" ")}</div>`).join("") || `<span class="muted">Nothing yet.</span>`;
 }
 
 // ─────────────────────────────────────────────── settings
@@ -1018,7 +1333,7 @@ function renderSettings() {
   $$("[data-path], [data-cross], [data-crossw]").forEach(inp => inp.onchange = setPaths);
   const soil = b.soil;
   $("#soilForm").innerHTML = `<p class="small">${esc(soil.history)}</p>
-    <label><span>Test date</span> <input type="date" data-soil="testDate" value="${soil.testDate || ""}"></label>
+    <label><span>Test date</span> <input type="date" data-soil="testDate" value="${esc(soil.testDate || "")}"></label>
     <label><span>Results</span><textarea data-soil="results" placeholder="pH, P, K, Ca, Mg… from the UF/IFAS lab report" style="min-height:90px">${esc(soil.results || "")}</textarea></label>
     <p class="hint">Use the UF/IFAS Extension Soil Testing Lab "Landscape and Vegetable Garden" test (form SL136, about $10). Old manure ground often tests high in phosphorus; if it does, skip fertilizer entirely. Most of these natives want lean soil.</p>`;
   $$("[data-soil]").forEach(inp => inp.onchange = () => change(() => soil[inp.dataset.soil] = inp.value || null));
@@ -1093,7 +1408,7 @@ function render() {
   renderHeader(); renderBanner();
   ({
     design: () => { renderPalette(); renderPlan(); renderElev(); renderWarnings(); renderDetail(); },
-    bloom: renderBloom, sun: renderSun, tracker: renderTracker, plants: renderPlants,
+    yard: renderYard, bloom: renderBloom, sun: renderSun, tracker: renderTracker, plants: renderPlants,
     sanctuary: renderSanctuary, tasks: renderTasks, settings: renderSettings,
   }[ui.tab] || (() => setTab("design")))();
 }
@@ -1111,20 +1426,66 @@ function importData(file) {
   rd.onload = () => {
     try {
       const txt = String(rd.result);
-      // Only import files you exported yourself: a .js file is run to read it.
-      const data = txt.trim().startsWith("{") ? JSON.parse(txt) : new Function(txt + "\n;return GARDEN_DATA;")();
+      const data = GardenFormat.parseDataJs(txt);   // parsed, never executed
       if (!data || !Array.isArray(data.plants) || !data.bed) throw new Error("not a garden data file");
-      D = data; ui.basedOn = GARDEN_DATA.lastUpdated; ui.dirty = true; ui.selected = null; sunCache.clear(); save(); render();
+      D = data; migrate(); ui.basedOn = GARDEN_DATA.lastUpdated; ui.dirty = true; ui.selected = null; sunCache.clear(); save(); render();
     } catch (e) { alert("Couldn't import: " + e.message); }
   };
   rd.readAsText(file);
 }
 
 // ─────────────────────────────────────────────── wiring
+// Data can come from data.js, this browser's storage, or an imported file. The
+// page builds SVG/HTML from it, so before rendering, force every field that
+// lands in markup unescaped (ids, colors, numbers, enum values) into a safe shape.
+// Free text (names, notes) is escaped where it's drawn.
+function sanitize(d) {
+  const ID = /^[\w-]{1,64}$/, HEX = /^#[0-9a-f]{6}$/i;
+  const id = (v, fb) => ID.test(String(v ?? "")) ? String(v) : String(v ?? fb).replace(/[^\w-]/g, "_").slice(0, 64) || fb;
+  const num = (v, fb = 0) => Number.isFinite(+v) && v !== null && v !== "" ? +v : fb;
+  const one = (v, ok, fb) => ok.includes(v) ? v : fb;
+  const date = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null;
+  const str = v => v == null ? "" : String(v);
+  const b = d.bed;
+  for (const k of ["lengthIn", "fenceHeightIn", "fenceFacing", "latitude"]) b[k] = num(b[k], { lengthIn: 672, fenceHeightIn: 72, fenceFacing: 270, latitude: 29.6 }[k]);
+  b.fenceType = one(b.fenceType, ["solid", "chain-link", "picket"], "solid");
+  b.northAt = one(b.northAt, ["left", "right"], "left");
+  b.stations = (b.stations || []).map(s => ({ x: num(s.x), d: num(s.d, 60) }));
+  if (b.paths) b.paths = { fenceIn: num(b.paths.fenceIn), crossings: (b.paths.crossings || []).map(c => ({ x: num(c.x), w: num(c.w, 20) })) };
+  d.plants = (d.plants || []).map((p, i) => ({ ...p,
+    id: id(p.id, "plant" + i), common: str(p.common), botanical: str(p.botanical),
+    tier: one(p.tier, Object.keys(TIERS), "mid"), light: one(p.light, Object.keys(LIGHT), "full"),
+    water: one(p.water, ["low", "moderate", "high"], "moderate"), frost: one(p.frost, Object.keys(FROST), "hardy"),
+    heightIn: [num(p.heightIn?.[0], 12), num(p.heightIn?.[1], 24)], spreadIn: num(p.spreadIn, 18) || 18,
+    bloom: (p.bloom || []).map(m => num(m)).filter(m => m >= 1 && m <= 12),
+    color: HEX.test(p.color) ? p.color : "#888888", native: !!p.native,
+    pollinators: (p.pollinators || []).filter(x => x in POLL), provides: (p.provides || []).filter(x => PROVIDES.includes(x)), hostFor: (p.hostFor || []).map(str) }));
+  d.placements = (d.placements || []).map((p, i) => ({ ...p,
+    id: id(p.id, "p" + i), plantId: id(p.plantId, ""), x: num(p.x), y: num(p.y),
+    status: one(p.status, Object.keys(STATUS), "planned"), cost: p.cost == null || p.cost === "" ? null : num(p.cost, null),
+    planted: /^\d{4}-\d{2}-\d{2}$/.test(p.planted || "") ? p.planted : null,
+    log: (p.log || []).map(l => ({ date: /^\d{4}-\d{2}-\d{2}$/.test(l.date || "") ? l.date : "", status: STATUS[l.status] ? l.status : null, note: str(l.note) })) }));
+  d.tasks = (d.tasks || []).map((t, i) => ({ ...t, id: id(t.id, "t" + i), title: str(t.title), notes: str(t.notes), done: !!t.done, due: date(t.due) }));
+  d.journal = (d.journal || []).map(j => ({ date: date(j.date) || "", note: str(j.note), tags: (j.tags || []).map(str) }));
+  if (b.soil) b.soil.testDate = date(b.soil.testDate);
+  if (d.sanctuary) d.sanctuary.applications = (d.sanctuary.applications || []).map(a => ({ ...a, program: one(a.program, Object.keys(PROGRAMS), "nwf"), status: str(a.status), date: date(a.date), ref: str(a.ref) }));
+  const y = d.yard;
+  for (const k of ["widthIn", "depthIn", "bedStartIn"]) y[k] = num(y[k], { widthIn: b.lengthIn, depthIn: 600, bedStartIn: 0 }[k]);
+  y.objects = (y.objects || []).map((o, i) => {
+    const kind = one(o.kind, ["tree", "structure", "area"], "area"), c = { ...o, id: id(o.id, "y" + i), kind, name: str(o.name), u: num(o.u), v: num(o.v) };
+    for (const k of ["r", "w", "d", "h", "hBottom", "hTop"]) if (k in o) c[k] = num(o[k], 1);
+    if ("density" in o) c.density = clamp(num(o.density, .7), 0, 1);
+    if (kind === "area") { c.surface = one(o.surface, Object.keys(SURFACES), "other"); c.shape = one(o.shape, ["rect", "circle"], "rect"); }
+    return c;
+  });
+  return d;
+}
 function migrate() {
   D.sanctuary = D.sanctuary || { features: {}, practices: {}, applications: [] };
   D.sanctuary.features = D.sanctuary.features || {}; D.sanctuary.practices = D.sanctuary.practices || {}; D.sanctuary.applications = D.sanctuary.applications || [];
+  D.yard = D.yard || { widthIn: D.bed.lengthIn, depthIn: 600, bedStartIn: 0, objects: [] }; D.yard.objects = D.yard.objects || [];
   D.tasks = D.tasks || []; D.journal = D.journal || []; D.avoid = D.avoid || []; D.placements = D.placements || [];
+  sanitize(D);
 }
 function init() {
   D = loadState(); migrate();
@@ -1147,6 +1508,10 @@ function init() {
   $("#catTier").onchange = renderPlants;
   $("#sunDate").onchange = e => { ui.sunDate = e.target.value || todayStr(); render(); };
   $("#sunTime").oninput = e => { ui.sunTime = +e.target.value; renderSun(); };
+  $("#yardOverlay").onchange = e => { ui.yardOverlay = e.target.value; renderYard(); };
+  $("#yardDate").onchange = e => { ui.sunDate = e.target.value || todayStr(); renderYard(); };
+  $("#yardTime").oninput = e => { ui.sunTime = +e.target.value; renderYard(); };
+  $("#yardAdd").onchange = e => { const k = e.target.value; e.target.value = ""; addYardObject(k); };
   $$("[data-sund]").forEach(b => b.onclick = () => { ui.sunDate = ui.sunDate.slice(0, 4) + "-" + b.dataset.sund; render(); });
   $("#exportBtn").onclick = exportData;
   $("#importFile").onchange = e => e.target.files[0] && importData(e.target.files[0]);

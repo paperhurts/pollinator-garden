@@ -23,9 +23,10 @@ HTML page, one data file, no build step.
 | Tab | What it does |
 |---|---|
 | **Design** | A plan view drawn to scale (1 unit = 1 inch), split into two rows so 56 ft fits. Click a plant on the left, then click the bed to place it. Drag to move. Below it: the bed as seen from the yard (checks your tall-to-short layering) and **design checks**: crowding, a taller plant in front of a shorter one, too little sun, bloom gaps, thirsty plants next to dry-lovers, and anything on the do-not-plant list. |
+| **Yard** | The whole lot, north up like a satellite view: the house, patio, gravel strip, trampoline, the bed, and the neighbor trees beyond the back fence. Drag anything to move it; click it to set its size, height, and how dense its shade is. Add trees, buildings, a pond, or a bird enclosure. Overlays show **hours of sun** across the yard for any date, or **shadows** at any time of day. |
 | **Month slider** (header) | Recolors everything by what's in bloom that month. ▶ plays the year. |
 | **Bloom calendar** | Species × month grid, with the number in flower each month. |
-| **Sun & shade** | The fence's shadow at any date and time, plus hours of direct sun by distance from the fence through the year. Only the fence is modeled (no trees or house). |
+| **Sun & shade** | Shade on the bed at any date and time, plus hours of direct sun by distance from the fence through the year. It counts the fence, the trees and the buildings on the Yard tab. |
 | **Tracker** | Planned, in ground, thriving, struggling and lost counts, survival rate, and spend. A **watering today** list based on how long each plant has been in the ground. A table of every plant. |
 | **Plants** | The catalog, the do-not-plant list, and a form to add plants (checked against the do-not-plant list). |
 | **Sanctuary** | Live checklists for NWF Certified Wildlife Habitat, Monarch Watch Waystation, and the Xerces pledge, plus habitat features and practices to tick off and application status. |
@@ -70,6 +71,18 @@ you committed from another machine), the page asks which one to keep.
   Changing a status in the page adds a log line automatically. Set a lost
   plant to **dead** rather than deleting it, so the survival rate and its
   history stay honest.
+- **`yard`**: `widthIn` (along the back fence), `depthIn` (fence to house),
+  `bedStartIn` (where the bed's x = 0 sits along the fence), `note`, and
+  `objects`. These are in the *yard frame*: `u` along the fence (same direction
+  as the bed's `x`), `v` out from the fence (same as the bed's `y`; negative is
+  beyond the fence). Each object has `id, kind, name, u, v, notes` and:
+  - `tree`: `r` (canopy radius), `hBottom`, `hTop`, `density` (0–1, the share
+    of sunlight the canopy blocks), `owner`.
+  - `structure`: `w` (along the fence), `d`, `h`, `density` (1 solid, about
+    0.25 for an aviary's mesh), `planned` (planned ones cast no shade yet).
+  - `area`: `surface` (patio, gravel, pond, lawn, mulch, trampoline, garden,
+    other), `shape` (`rect` uses `w`/`d`, `circle` uses `r`), `planned`.
+    A pond that isn't planned counts as the NWF water source.
 - **`sanctuary`**: `features` and `practices` (booleans), and
   `applications [{program: nwf|waystation|xerces, status, date, ref}]`.
 - **`journal`** `[{date, note, tags}]` and **`tasks`** `[{id, title, done, due, notes}]`.
@@ -106,6 +119,11 @@ CI runs all three on every push and PR.
   stepping-stone path runs along the fence (for the vines, the back row, and
   fence repairs), with crossings every ~19 ft, so every plant is within reach.
   Change or remove them in Settings.
+- **Sun is modeled, not guessed.** For every 5-minute step of the day the
+  page traces a ray from the ground toward the sun. It checks the back fence
+  and each tree canopy (an ellipsoid; dappled shade blocks only its
+  `density`) and building (a box). The yard's sizes start as estimates from a
+  satellite view, so measure and fix them.
 - **West-facing.** The fence shades the bed in the morning, then it bakes all
   afternoon. Tall plants at the back can't shade the short ones, because the
   hot sun comes from the yard side.
