@@ -17,8 +17,9 @@
 */
 `;
 
-  const IDENT = /^[A-Za-z_$][\w$]*$/;
-  const key = k => (IDENT.test(k) ? k : JSON.stringify(k));
+  // Keys are quoted so everything after "const GARDEN_DATA =" is strict JSON:
+  // importing a data.js file can then parse it instead of running it.
+  const key = k => JSON.stringify(k);
   const isPrim = v => v === null || typeof v !== "object";
 
   function ser(v, ind) {
@@ -48,7 +49,17 @@
     return HEADER + "const GARDEN_DATA = " + ser(data, "") + ";\n";
   }
 
-  const api = { ser, toDataJs, HEADER };
+  // Read a data.js (or plain JSON) file without executing it.
+  function parseDataJs(text) {
+    const t = String(text).trim();
+    if (t.startsWith("{")) return JSON.parse(t);
+    const m = t.match(/const\s+GARDEN_DATA\s*=\s*/);
+    if (!m) throw new Error("no GARDEN_DATA in this file");
+    const body = t.slice(m.index + m[0].length).replace(/;\s*$/, "");
+    return JSON.parse(body);
+  }
+
+  const api = { ser, toDataJs, parseDataJs, HEADER };
   root.GardenFormat = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

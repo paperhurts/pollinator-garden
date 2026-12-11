@@ -693,7 +693,7 @@ function onPlanMove(e) {
   p.x = Math.round(clamp(pt.x + drag.dx, 0, L));
   p.y = Math.round(clamp(pt.y + drag.dy, 1, depthAt(p.x)));
   drag.moved = true;
-  $$(`.plant[data-id="${p.id}"]`).forEach(g => g.setAttribute("transform", `translate(${p.x} ${p.y})`));
+  $$(`.plant[data-id="${CSS.escape(p.id)}"]`).forEach(g => g.setAttribute("transform", `translate(${p.x} ${p.y})`));
 }
 function onPlanUp() {
   if (!drag) return;
@@ -1030,7 +1030,7 @@ function onYardMove(e) {
   if (!ydrag) return;
   const m = yardSvg.getScreenCTM().inverse(), pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m), yp = fromScr(pt.x, pt.y);
   ydrag.o.u = Math.round(yp.u + ydrag.du); ydrag.o.v = Math.round(yp.v + ydrag.dv); ydrag.moved = true;
-  const g = yardSvg.querySelector(`.yobj[data-id="${ydrag.o.id}"]`);
+  const g = yardSvg.querySelector(`.yobj[data-id="${CSS.escape(ydrag.o.id)}"]`);
   if (g) g.outerHTML = objSvg(ydrag.o);
 }
 function onYardUp() { if (!ydrag) return; const moved = ydrag.moved; ydrag = null; if (moved) change(() => {}); }
@@ -1425,21 +1425,61 @@ function importData(file) {
   rd.onload = () => {
     try {
       const txt = String(rd.result);
-      // Only import files you exported yourself: a .js file is run to read it.
-      const data = txt.trim().startsWith("{") ? JSON.parse(txt) : new Function(txt + "\n;return GARDEN_DATA;")();
+      const data = GardenFormat.parseDataJs(txt);   // parsed, never executed
       if (!data || !Array.isArray(data.plants) || !data.bed) throw new Error("not a garden data file");
-      D = data; ui.basedOn = GARDEN_DATA.lastUpdated; ui.dirty = true; ui.selected = null; sunCache.clear(); save(); render();
+      D = data; migrate(); ui.basedOn = GARDEN_DATA.lastUpdated; ui.dirty = true; ui.selected = null; sunCache.clear(); save(); render();
     } catch (e) { alert("Couldn't import: " + e.message); }
   };
   rd.readAsText(file);
 }
 
 // ─────────────────────────────────────────────── wiring
+// Data can come from data.js, this browser's storage, or an imported file. The
+// page builds SVG/HTML from it, so before rendering, force every field that
+// lands in markup unescaped (ids, colors, numbers, enum values) into a safe shape.
+// Free text (names, notes) is escaped where it's drawn.
+function sanitize(d) {
+  const ID = /^[\w-]{1,64}$/, HEX = /^#[0-9a-f]{6}$/i;
+  const id = (v, fb) => ID.test(String(v ?? "")) ? String(v) : String(v ?? fb).replace(/[^\w-]/g, "_").slice(0, 64) || fb;
+  const num = (v, fb = 0) => Number.isFinite(+v) && v !== null && v !== "" ? +v : fb;
+  const one = (v, ok, fb) => ok.includes(v) ? v : fb;
+  const str = v => v == null ? "" : String(v);
+  const b = d.bed;
+  for (const k of ["lengthIn", "fenceHeightIn", "fenceFacing", "latitude"]) b[k] = num(b[k], { lengthIn: 672, fenceHeightIn: 72, fenceFacing: 270, latitude: 29.6 }[k]);
+  b.fenceType = one(b.fenceType, ["solid", "chain-link", "picket"], "solid");
+  b.northAt = one(b.northAt, ["left", "right"], "left");
+  b.stations = (b.stations || []).map(s => ({ x: num(s.x), d: num(s.d, 60) }));
+  if (b.paths) b.paths = { fenceIn: num(b.paths.fenceIn), crossings: (b.paths.crossings || []).map(c => ({ x: num(c.x), w: num(c.w, 20) })) };
+  d.plants = (d.plants || []).map((p, i) => ({ ...p,
+    id: id(p.id, "plant" + i), common: str(p.common), botanical: str(p.botanical),
+    tier: one(p.tier, Object.keys(TIERS), "mid"), light: one(p.light, Object.keys(LIGHT), "full"),
+    water: one(p.water, ["low", "moderate", "high"], "moderate"), frost: one(p.frost, Object.keys(FROST), "hardy"),
+    heightIn: [num(p.heightIn?.[0], 12), num(p.heightIn?.[1], 24)], spreadIn: num(p.spreadIn, 18) || 18,
+    bloom: (p.bloom || []).map(m => num(m)).filter(m => m >= 1 && m <= 12),
+    color: HEX.test(p.color) ? p.color : "#888888", native: !!p.native,
+    pollinators: (p.pollinators || []).map(str), provides: (p.provides || []).map(str), hostFor: (p.hostFor || []).map(str) }));
+  d.placements = (d.placements || []).map((p, i) => ({ ...p,
+    id: id(p.id, "p" + i), plantId: id(p.plantId, ""), x: num(p.x), y: num(p.y),
+    status: one(p.status, Object.keys(STATUS), "planned"), cost: p.cost == null || p.cost === "" ? null : num(p.cost, null),
+    planted: /^\d{4}-\d{2}-\d{2}$/.test(p.planted || "") ? p.planted : null,
+    log: (p.log || []).map(l => ({ date: /^\d{4}-\d{2}-\d{2}$/.test(l.date || "") ? l.date : "", status: STATUS[l.status] ? l.status : null, note: str(l.note) })) }));
+  const y = d.yard;
+  for (const k of ["widthIn", "depthIn", "bedStartIn"]) y[k] = num(y[k], { widthIn: b.lengthIn, depthIn: 600, bedStartIn: 0 }[k]);
+  y.objects = (y.objects || []).map((o, i) => {
+    const kind = one(o.kind, ["tree", "structure", "area"], "area"), c = { ...o, id: id(o.id, "y" + i), kind, name: str(o.name), u: num(o.u), v: num(o.v) };
+    for (const k of ["r", "w", "d", "h", "hBottom", "hTop"]) if (k in o) c[k] = num(o[k], 1);
+    if ("density" in o) c.density = clamp(num(o.density, .7), 0, 1);
+    if (kind === "area") { c.surface = one(o.surface, Object.keys(SURFACES), "other"); c.shape = one(o.shape, ["rect", "circle"], "rect"); }
+    return c;
+  });
+  return d;
+}
 function migrate() {
   D.sanctuary = D.sanctuary || { features: {}, practices: {}, applications: [] };
   D.sanctuary.features = D.sanctuary.features || {}; D.sanctuary.practices = D.sanctuary.practices || {}; D.sanctuary.applications = D.sanctuary.applications || [];
   D.yard = D.yard || { widthIn: D.bed.lengthIn, depthIn: 600, bedStartIn: 0, objects: [] }; D.yard.objects = D.yard.objects || [];
   D.tasks = D.tasks || []; D.journal = D.journal || []; D.avoid = D.avoid || []; D.placements = D.placements || [];
+  sanitize(D);
 }
 function init() {
   D = loadState(); migrate();
