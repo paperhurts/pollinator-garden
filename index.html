@@ -194,7 +194,7 @@ kbd{font-size:11px;border:1px solid #cfc3aa;border-radius:3px;padding:0 4px;back
             <span><i style="border:1.5px dashed #8a8576"></i>planned</span>
             <span><i style="border:2px solid #2e8b3e"></i>thriving</span>
             <span><i style="border:2px solid #d08a1a"></i>struggling</span>
-            <span>Looking down; fence at top, yard at bottom</span>
+            <span id="planOrient">Looking down; fence at top, yard at bottom</span>
           </div>
         </div>
         <div class="lower">
@@ -633,8 +633,10 @@ function planInner(x0, x1, opts = {}) {
     s += `<text x="${x}" y="${md2 + 9}" font-size="6" text-anchor="middle" fill="#7b725f">${x / 12}′</text>`;
   if (x0 === 0) s += `<text x="-8" y="${md2 / 2}" font-size="8" fill="#5c5446" font-weight="700" text-anchor="middle">${D.bed.northAt === "left" ? "N" : "S"}</text>`;
   if (x1 === L) s += `<text x="${L + 8}" y="${md2 / 2}" font-size="8" fill="#5c5446" font-weight="700" text-anchor="middle">${D.bed.northAt === "left" ? "S" : "N"}</text>`;
-  s += `<text x="${x0 + 4}" y="-11" font-size="5.5" fill="#7b725f">fence · ${D.bed.fenceType} · ${ftIn(D.bed.fenceHeightIn)} tall</text>`;
-  s += `<text x="${x1 - 4}" y="${md2 + 17}" font-size="5.5" fill="#7b725f" text-anchor="end">yard (afternoon sun from this side) →</text>`;
+  // The bed faces the yard: the fence side is behind it, the yard side (where the afternoon sun comes from) in front.
+  const yardDir = compass(D.bed.fenceFacing), fenceDir = compass(D.bed.fenceFacing + 180), mid = (x0 + x1) / 2;
+  s += `<text x="${x0 + 4}" y="-11" font-size="5.5" fill="#7b725f">${fenceDir} · fence · ${D.bed.fenceType} · ${ftIn(D.bed.fenceHeightIn)} tall</text>`;
+  s += `<text x="${mid}" y="${md2 + 18}" font-size="5.5" fill="#7b725f" text-anchor="middle">▲ ${yardDir} · yard side: the afternoon sun comes in from here ▲</text>`;
   const list = D.placements.filter(p => P(p.plantId) && p.x + P(p.plantId).spreadIn / 2 >= x0 && p.x - P(p.plantId).spreadIn / 2 <= x1);
   // biggest first so small plants stay clickable on top; vines over the shrubs on the fence; selected last
   const isVine = p => P(p.plantId).tier === "vine";
@@ -688,6 +690,7 @@ function renderPlan() {
   $$("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === ui.view));
   $$("[data-bloommode]").forEach(b => b.classList.toggle("on", (b.dataset.bloommode === "all") === !!ui.allBloom));
   const pl = ui.armed && P(ui.armed);
+  $("#planOrient").textContent = `Looking down: fence (${compass(D.bed.fenceFacing + 180)}) at top, yard (${compass(D.bed.fenceFacing)}) at bottom`;
   $("#bloomLegend").textContent = ui.allBloom ? "every plant in its flower color" : "in bloom this month";
   $("#planHint").innerHTML = pl ? `Placing <b>${esc(pl.common)}</b>: click the bed (<kbd>Esc</kbd> to stop)` : "";
 }
