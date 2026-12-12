@@ -1,7 +1,8 @@
 # pollinator-garden
 
-A public repo served by GitHub Pages at https://paperhurts.dev/pollinator-garden/.
-Every push to `main` deploys, so work on a branch and open a PR.
+A public repo, published on the toys site at https://toys.paperhurts.com/pollinator-garden/.
+Merging to `main` does not publish by itself: the toys site rebuilds daily, or run
+`gh workflow run deploy.yml -R paperhurts/toys`. Work on a branch and open a PR.
 
 ## Privacy (this repo is public)
 
