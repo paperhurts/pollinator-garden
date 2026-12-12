@@ -6,11 +6,11 @@ hutch ground, 6–10 ft deep. Plan it, plant it, then track what thrives, what
 struggles, and what to water. It's built the same way as filament-tracker: one
 HTML page, one data file, no build step.
 
-**Live:** <https://paperhurts.dev/pollinator-garden/>
+**Live:** <https://toys.paperhurts.com/pollinator-garden/>
 
 ## Use it
 
-- **Online:** <https://paperhurts.dev/pollinator-garden/>. Each browser keeps
+- **Online:** <https://toys.paperhurts.com/pollinator-garden/>. Each browser keeps
   its own edits until you export.
 - **Double-click `index.html`.** That's it.
 - Or serve it (for the Claude browser pane, or a phone on the network):
@@ -148,3 +148,12 @@ CI runs all three on every push and PR.
 - Florida Invasive Species Council (formerly FLEPPC) [plant list](https://www.floridainvasives.org/).
 - FNPS [plant database](https://www.fnps.org/plants) and the [Atlas of Florida Plants](https://florida.plantatlas.usf.edu/) for native status and range.
 - [NWF Certified Wildlife Habitat](https://www.nwf.org/CERTIFY), [Monarch Watch Waystations](https://monarchwatch.org/waystations/), [Xerces pledge](https://xerces.org/pollinator-conservation/pollinator-protection-pledge).
+
+## Publishing
+
+Merging to `main` does not publish by itself. The toys site rebuilds daily and picks up `main` then; to
+publish now, run:
+
+```
+gh workflow run deploy.yml -R paperhurts/toys
+```
